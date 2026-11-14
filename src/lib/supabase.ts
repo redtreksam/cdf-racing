@@ -1,0 +1,117 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export type RaceStatus = 'upcoming' | 'live' | 'completed';
+
+export type Race = {
+  id: string;
+  name: string;
+  date: string;
+  end_date: string | null;
+  location: string;
+  discipline: string;
+  status: RaceStatus;
+  description: string | null;
+  course_map_url: string | null;
+  course_map_embed: string | null;
+  distance_km: number | null;
+  elevation_m: number | null;
+  created_at: string;
+};
+
+export type Accommodation = {
+  id: string;
+  race_id: string;
+  name: string;
+  address: string | null;
+  check_in: string | null;
+  check_out: string | null;
+  phone: string | null;
+  booking_ref: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type DocumentCategory =
+  | 'general'
+  | 'regulations'
+  | 'start-list'
+  | 'results'
+  | 'travel'
+  | 'nutrition';
+
+export type RaceDocument = {
+  id: string;
+  race_id: string;
+  title: string;
+  url: string;
+  category: DocumentCategory;
+  created_at: string;
+};
+
+export type RaceCategory = 'men_elite' | 'women_elite' | 'men_u19' | 'women_u19';
+
+export type RaceCategoryDetail = {
+  id: string;
+  race_id: string;
+  category: RaceCategory;
+  race_date: string;
+  start_time: string;
+  distance_km: number;
+  created_at: string;
+};
+
+export type TeamMemberLicence = {
+  id: string;
+  team_member_id: string;
+  storage_path: string;
+  file_name: string;
+  created_at: string;
+};
+
+export const GENDERS = ['Male', 'Female'] as const;
+export type Gender = (typeof GENDERS)[number];
+
+export type TeamMember = {
+  id: string;
+  first_name: string;
+  surname: string;
+  contact_number: string;
+  email: string;
+  age_category: AgeCategory;
+  gender: Gender;
+  ac_licence_number: string | null;
+  psl: boolean;
+  created_at: string;
+  team_member_licences?: TeamMemberLicence[];
+};
+
+export const AC_LICENCES_BUCKET = 'ac-licences';
+export const MAX_LICENCE_FILES = 2;
+export const ACCEPTED_LICENCE_TYPES = [
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+];
+export const AGE_CATEGORIES = ['U19', 'U23', 'Elite'] as const;
+export type AgeCategory = (typeof AGE_CATEGORIES)[number];
+
+export type StaffMember = {
+  id: string;
+  name: string;
+  role: string;
+  phone_number: string;
+  email: string;
+  created_at: string;
+};
+
+export type RaceWithDetails = Race & {
+  accommodations: Accommodation[];
+  documents: RaceDocument[];
+  race_details: RaceCategoryDetail[];
+};
