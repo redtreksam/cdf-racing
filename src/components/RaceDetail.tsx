@@ -27,7 +27,7 @@ type Props = {
   onClose: () => void;
 };
 
-type Tab = 'overview' | 'race-details' | 'course' | 'accommodation' | 'documents';
+type Tab = 'overview' | 'race-details' | 'course' | 'accommodation' | 'staff-flights' | 'documents';
 
 const categoryLabels: Record<RaceCategory, string> = {
   men_elite: "Men's Elite",
@@ -35,7 +35,7 @@ const categoryLabels: Record<RaceCategory, string> = {
   men_u19: "Men's U19",
   women_u19: "Women's U19",
   men_u23: "Men's U23",
-  women_u23: "Women's U23"
+  women_u23: "Women's U23",
 };
 
 export default function RaceDetail({ race, onClose }: Props) {
@@ -62,6 +62,7 @@ export default function RaceDetail({ race, onClose }: Props) {
     { id: 'race-details', label: 'Race Details', icon: Table2, badge: race.race_details.length },
     { id: 'course', label: 'Course Map', icon: MapIcon },
     { id: 'accommodation', label: 'Accommodation', icon: Home, badge: race.accommodations.length },
+	{ id: 'staff-flights', label: 'Staff Flights', icon: Plane, badge: race.staff_flights.length },
     { id: 'documents', label: 'Documents', icon: FileText, badge: race.documents.length },
   ];
 
