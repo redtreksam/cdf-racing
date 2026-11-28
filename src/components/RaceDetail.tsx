@@ -34,6 +34,8 @@ const categoryLabels: Record<RaceCategory, string> = {
   women_elite: "Women's Elite",
   men_u19: "Men's U19",
   women_u19: "Women's U19",
+  men_u23: "Men's U23",
+  women_u23: "Women's U23"
 };
 
 export default function RaceDetail({ race, onClose }: Props) {
