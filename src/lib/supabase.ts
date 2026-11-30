@@ -53,7 +53,7 @@ export type RaceDocument = {
   created_at: string;
 };
 
-export type RaceCategory = 'men_elite' | 'women_elite' | 'men_u19' | 'women_u19';
+export type RaceCategory = 'men_elite' | 'women_elite' | 'men_u19' | 'women_u19'| 'men_u23'| 'women_u23';
 
 export type RaceCategoryDetail = {
   id: string;
