@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS race_details (
 
 CREATE INDEX IF NOT EXISTS race_details_race_id_idx ON race_details (race_id);
 
+ALTER TABLE race_details
+ADD CONSTRAINT race_details_category_check
+CHECK (category IN (
+    'men_elite',
+    'women_elite',
+    'men_u19',
+    'women_u19',
+    'men_u23',
+    'women_u23'
+));
+
 ALTER TABLE race_details ENABLE ROW LEVEL SECURITY;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON race_details TO anon, authenticated;
