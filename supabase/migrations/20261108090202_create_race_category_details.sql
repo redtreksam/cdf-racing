@@ -30,7 +30,7 @@
 CREATE TABLE IF NOT EXISTS race_details (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   race_id uuid NOT NULL REFERENCES races(id) ON DELETE CASCADE,
-  category text NOT NULL CHECK (category IN ('men_elite', 'women_elite', 'men_u19', 'women_u19')),
+  category text NOT NULL CHECK (category IN ('men_elite', 'women_elite', 'men_u19', 'women_u19', 'men_23', 'women_u23')),
   race_date date NOT NULL,
   start_time time NOT NULL,
   distance_km numeric NOT NULL CHECK (distance_km > 0),
