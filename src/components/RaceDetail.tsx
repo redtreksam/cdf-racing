@@ -21,6 +21,7 @@ import type { RaceCategory, RaceWithDetails } from '@/lib/supabase';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
 import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
+import { formatDistance } from '@/lib/format';
 
 type Props = {
   race: RaceWithDetails;
@@ -124,7 +125,7 @@ export default function RaceDetail({ race, onClose }: Props) {
             {race.distance_km != null && (
               <span className="flex items-center gap-2">
                 <Ruler className="h-4 w-4 text-accent-300" />
-                {race.distance_km} km
+                {formatDistance(race.distance_km)}
               </span>
             )}
             {race.elevation_m != null && (
@@ -191,7 +192,7 @@ function OverviewTab({ race }: { race: RaceWithDetails }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatBox label="Date" value={formatDateRange(race.date, race.end_date)} />
         <StatBox label="Location" value={race.location} />
-        <StatBox label="Distance" value={race.distance_km != null ? `${race.distance_km} km` : '—'} />
+        <StatBox label="Distance" value={race.distance_km != null ? formatDistance(race.distance_km) : '—'} />
         <StatBox label="Elevation" value={race.elevation_m != null ? `${race.elevation_m.toLocaleString()} m` : '—'} />
       </div>
 
@@ -269,7 +270,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                       {formatRaceTime(detail.start_time)}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">{detail.distance_km} km</td>
+                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">{formatDistance(detail.distance_km)}</td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">
                     {detail.elevation_m != null ? `${detail.elevation_m.toLocaleString()} m` : '—'}
                   </td>
@@ -337,7 +338,7 @@ function CourseTab({ race }: { race: RaceWithDetails }) {
       {(race.distance_km != null || race.elevation_m != null) && (
         <div className="grid grid-cols-2 gap-3">
           {race.distance_km != null && (
-            <StatBox label="Total distance" value={`${race.distance_km} km`} />
+            <StatBox label="Total distance" value={formatDistance(race.distance_km)} />
           )}
           {race.elevation_m != null && (
             <StatBox label="Elevation gain" value={`${race.elevation_m.toLocaleString()} m`} />

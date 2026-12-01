@@ -2,6 +2,7 @@ import { Calendar, MapPin, Mountain, Ruler, ArrowRight, BedDouble, FileText } fr
 import type { RaceWithDetails } from '@/lib/supabase';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { formatDateRange, daysUntil, isPast } from '@/lib/date';
+import { formatDistance } from '@/lib/format';
 
 type Props = {
   race: RaceWithDetails;
@@ -76,7 +77,7 @@ export default function RaceCard({ race, onClick, index }: Props) {
         {race.distance_km != null && (
           <span className="flex items-center gap-1.5">
             <Ruler className="h-3.5 w-3.5 text-slate-400" />
-            {race.distance_km} km
+            {formatDistance(race.distance_km)}
           </span>
         )}
         {race.elevation_m != null && (
