@@ -62,6 +62,7 @@ export type RaceCategoryDetail = {
   race_date: string;
   start_time: string;
   distance_km: number;
+  elevation_m: number | null;
   created_at: string;
 };
 

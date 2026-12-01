@@ -253,6 +253,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Race date</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Start time</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Distance</th>
+                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Elevation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -269,6 +270,9 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">{detail.distance_km} km</td>
+                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">
+                    {detail.elevation_m != null ? `${detail.elevation_m.toLocaleString()} m` : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
