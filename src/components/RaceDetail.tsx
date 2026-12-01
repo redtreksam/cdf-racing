@@ -17,7 +17,7 @@ import {
   Table2,
   Clock3,
 } from 'lucide-react';
-import type { RaceCategory, RaceWithDetails } from '@/lib/supabase';
+import { supabase, type RaceCategory, type RaceCategoryDetail, type RaceWithDetails } from '@/lib/supabase';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
 import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
@@ -26,6 +26,7 @@ import { formatDistance } from '@/lib/format';
 type Props = {
   race: RaceWithDetails;
   onClose: () => void;
+  onChanged: () => void;
 };
 
 type Tab = 'overview' | 'race-details' | 'course' | 'accommodation' | 'documents';
@@ -39,7 +40,7 @@ const categoryLabels: Record<RaceCategory, string> = {
   women_u23: "Women's U23"
 };
 
-export default function RaceDetail({ race, onClose }: Props) {
+export default function RaceDetail({ race, onClose, onChanged }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
   const Icon = getDisciplineIcon(race.discipline);
   const disciplineColor = getDisciplineColor(race.discipline);
@@ -169,7 +170,7 @@ export default function RaceDetail({ race, onClose }: Props) {
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 scrollbar-thin">
           {tab === 'overview' && <OverviewTab race={race} />}
-          {tab === 'race-details' && <RaceDetailsTab race={race} />}
+          {tab === 'race-details' && <RaceDetailsTab race={race} onChanged={onChanged} />}
           {tab === 'course' && <CourseTab race={race} />}
           {tab === 'accommodation' && <AccommodationTab race={race} />}
           {tab === 'documents' && <DocumentsTab race={race} />}
@@ -220,7 +221,49 @@ function OverviewTab({ race }: { race: RaceWithDetails }) {
   );
 }
 
-function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
+function RaceDetailsTab({ race, onChanged }: { race: RaceWithDetails; onChanged: () => void }) {
+  const [editing, setEditing] = useState<RaceCategory | null>(null);
+  const [draft, setDraft] = useState({ distance_km: '', elevation_m: '' });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const startEdit = (detail: RaceCategoryDetail) => {
+    setEditing(detail.category);
+    setDraft({
+      distance_km: String(detail.distance_km),
+      elevation_m: detail.elevation_m != null ? String(detail.elevation_m) : '',
+    });
+    setSaveError(null);
+  };
+
+  const saveEdit = async (detail: RaceCategoryDetail) => {
+    const distance = draft.distance_km.trim();
+    const elevation = draft.elevation_m.trim();
+    if (!distance || Number.isNaN(Number(distance)) || Number(distance) <= 0) {
+      setSaveError('Enter a distance greater than 0 km.');
+      return;
+    }
+    if (elevation && (Number.isNaN(Number(elevation)) || Number(elevation) <= 0)) {
+      setSaveError('Elevation must be a number greater than 0, or left empty.');
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    const { error } = await supabase
+      .from('race_details')
+      .update({
+        distance_km: Number(distance),
+        elevation_m: elevation ? Number(elevation) : null,
+      })
+      .eq('id', detail.id);
+    setSaving(false);
+    if (error) {
+      setSaveError('Could not save. Please try again.');
+      return;
+    }
+    setEditing(null);
+    onChanged();
+  };
   if (race.race_details.length === 0) {
     return (
       <EmptyState
@@ -245,6 +288,11 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
         </p>
       </div>
 
+      {saveError && (
+        <p className="mb-3 rounded-xl border border-error-200 bg-error-50 px-3 py-2 text-sm font-medium text-error-700">
+          {saveError}
+        </p>
+      )}
       <div className="overflow-hidden rounded-2xl border border-slate-200">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left">
@@ -255,6 +303,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Start time</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Distance</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Elevation</th>
+                <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -270,9 +319,62 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                       {formatRaceTime(detail.start_time)}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">{formatDistance(detail.distance_km)}</td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">
-                    {detail.elevation_m != null ? `${detail.elevation_m.toLocaleString()} m` : '—'}
+                    {editing === detail.category ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draft.distance_km}
+                        disabled={saving}
+                        onChange={(e) => setDraft((d) => ({ ...d, distance_km: e.target.value }))}
+                        className="w-20 rounded-lg border border-primary-300 px-2 py-1 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                        aria-label={`Distance for ${categoryLabels[detail.category]}`}
+                      />
+                    ) : (
+                      formatDistance(detail.distance_km)
+                    )}
+                  </td>
+                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">
+                    {editing === detail.category ? (
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={draft.elevation_m}
+                        disabled={saving}
+                        onChange={(e) => setDraft((d) => ({ ...d, elevation_m: e.target.value }))}
+                        className="w-24 rounded-lg border border-primary-300 px-2 py-1 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                        aria-label={`Elevation for ${categoryLabels[detail.category]}`}
+                      />
+                    ) : (
+                      detail.elevation_m != null ? `${detail.elevation_m.toLocaleString()} m` : '—'
+                    )}
+                  </td>
+                  <td className="px-4 py-4 text-right text-sm whitespace-nowrap">
+                    {editing === detail.category ? (
+                      <span className="flex justify-end gap-2">
+                        <button
+                          onClick={() => saveEdit(detail)}
+                          disabled={saving}
+                          className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
+                        >
+                          {saving ? 'Saving…' : 'Save'}
+                        </button>
+                        <button
+                          onClick={() => setEditing(null)}
+                          disabled={saving}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => startEdit(detail)}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700"
+                      >
+                        Edit
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

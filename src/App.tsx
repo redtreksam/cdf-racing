@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Loader2, Search, AlertTriangle, Bike } from 'lucide-react';
 import { supabase, type RaceWithDetails, type StaffMember, type TeamMember } from '@/lib/supabase';
-import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
+import { formatDateRange, daysUntil, isPast } from '@/lib/date';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import RaceCard from '@/components/RaceCard';
@@ -45,28 +45,31 @@ export default function App() {
     return (data ?? []) as StaffMember[];
   }, []);
 
+  const refreshRaces = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('races')
+      .select('*, accommodations(*), documents(*), race_details(*)')
+      .order('date', { ascending: true });
+    if (error) throw error;
+    setRaces((data ?? []) as unknown as RaceWithDetails[]);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [{ data: raceData, error: raceError }, teamData, staffData] = await Promise.all([
-          supabase
-            .from('races')
-            .select('*, accommodations(*), documents(*), race_details(*)')
-            .order('date', { ascending: true }),
+        const [, teamData, staffData] = await Promise.all([
+          refreshRaces(),
           refreshTeamMembers(),
           refreshStaffMembers(),
         ]);
-
-        if (raceError) throw raceError;
         if (!cancelled) {
-          setRaces((raceData ?? []) as unknown as RaceWithDetails[]);
           setTeamMembers(teamData);
           setStaffMembers(staffData);
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Could not load races.');
+          setError(e instanceof Error ? e.message : 'Could not load data.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -75,7 +78,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [refreshTeamMembers, refreshStaffMembers]);
+  }, [refreshRaces, refreshTeamMembers, refreshStaffMembers]);
 
   useEffect(() => {
     const handler = () => {
@@ -256,7 +259,7 @@ export default function App() {
         </div>
       </footer>
 
-      {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} />}
+      {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} onChanged={refreshRaces} />}
     </div>
   );
 }
