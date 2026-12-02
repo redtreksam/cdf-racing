@@ -8,6 +8,8 @@ import RaceCard from '@/components/RaceCard';
 import RaceDetail from '@/components/RaceDetail';
 import StaffList from '@/components/StaffList';
 import TeamList from '@/components/TeamList';
+import AdminLogin from '@/components/AdminLogin';
+import RaceDetailsAdmin from '@/components/RaceDetailsAdmin';
 import type { ActiveTab } from '@/components/Header';
 
 const HERO_IMAGE = '/CDF_Racing_Team_2026.png';
@@ -26,6 +28,8 @@ export default function App() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('date-asc');
   const [query, setQuery] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const refreshTeamMembers = useCallback(async () => {
     const { data, error: teamError } = await supabase
@@ -96,6 +100,17 @@ export default function App() {
     return () => window.removeEventListener('staff-members-changed', handler);
   }, [refreshStaffMembers]);
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        supabase.rpc('claim_admin').then(({ data: ok }) => {
+          if (ok) setIsAdmin(true);
+          else supabase.auth.signOut();
+        });
+      }
+    });
+  }, []);
+
   const visibleRaces = useMemo(() => {
     let list = races;
     if (filter === 'upcoming') list = list.filter((r) => !isPast(r.date, r.end_date));
@@ -155,7 +170,13 @@ export default function App() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        {activeTab === 'team' ? (
+        {isAdmin ? (
+          <RaceDetailsAdmin
+            races={races}
+            onSignOut={() => setIsAdmin(false)}
+            onChanged={refreshRaces}
+          />
+        ) : activeTab === 'team' ? (
           <TeamList members={teamMembers} loading={loading} />
         ) : activeTab === 'staff' ? (
           <StaffList members={staffMembers} loading={loading} />
@@ -256,10 +277,27 @@ export default function App() {
             <span className="font-semibold text-slate-500">CDF Race Hub</span>
           </div>
           <p>Cycling Development Foundation — Opportunity Participation Equity.</p>
+          <button
+            onClick={() => setShowLogin(true)}
+            className="text-xs text-slate-300 transition-colors hover:text-slate-500"
+          >
+            Admin
+          </button>
         </div>
       </footer>
 
-      {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} onChanged={refreshRaces} />}
+      {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} />}
+
+      {showLogin && !isAdmin && (
+        <AdminLogin
+          onClose={() => setShowLogin(false)}
+          onSuccess={() => {
+            setShowLogin(false);
+            setIsAdmin(true);
+            refreshRaces().catch(() => undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
