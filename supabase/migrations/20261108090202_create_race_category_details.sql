@@ -30,7 +30,7 @@
 CREATE TABLE IF NOT EXISTS race_details (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   race_id uuid NOT NULL REFERENCES races(id) ON DELETE CASCADE,
-  category text NOT NULL CHECK (category IN ('men_elite', 'women_elite', 'men_u19', 'women_u19', 'men_23', 'women_u23')),
+  category text NOT NULL CHECK (category IN ('men_elite', 'women_elite', 'men_u19', 'women_u19', 'men_u23', 'women_u23')),
   race_date date NOT NULL,
   start_time time NOT NULL,
   distance_km numeric NOT NULL CHECK (distance_km > 0),
@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS race_details (
 );
 
 CREATE INDEX IF NOT EXISTS race_details_race_id_idx ON race_details (race_id);
+
+ALTER TABLE race_details
+ADD CONSTRAINT race_details_category_check
+CHECK (category IN (
+    'men_elite',
+    'women_elite',
+    'men_u19',
+    'women_u19',
+    'men_u23',
+    'women_u23'
+));
 
 ALTER TABLE race_details ENABLE ROW LEVEL SECURITY;
 
