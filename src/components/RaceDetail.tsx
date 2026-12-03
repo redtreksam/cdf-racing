@@ -21,7 +21,7 @@ import type { RaceCategory, RaceWithDetails } from '@/lib/supabase';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
 import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
-import { formatDistance } from '@/lib/format';
+import { formatDistance, formatTimeLaps } from '@/lib/format';
 
 type Props = {
   race: RaceWithDetails;
@@ -264,6 +264,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Race date</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Start time</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Distance</th>
+                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Time + laps</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Elevation</th>
               </tr>
             </thead>
@@ -281,6 +282,9 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">{formatDistance(detail.distance_km)}</td>
+                  <td className="px-4 py-4 text-sm font-semibold text-slate-700">
+                    {formatTimeLaps(detail.time_minutes, detail.laps)}
+                  </td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">
                     {detail.elevation_m != null ? `${detail.elevation_m.toLocaleString()} m` : '—'}
                   </td>

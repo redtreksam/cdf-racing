@@ -7,7 +7,7 @@ import {
   type RaceWithDetails,
 } from '@/lib/supabase';
 import { formatDate } from '@/lib/date';
-import { formatDistance } from '@/lib/format';
+import { formatDistance, formatTimeLaps } from '@/lib/format';
 
 const CATEGORY_ORDER: RaceCategory[] = [
   'men_elite',
@@ -39,6 +39,8 @@ type Draft = {
   start_time: string;
   distance_km: string;
   elevation_m: string;
+  time_minutes: string;
+  laps: string;
 };
 
 const emptyDraft: Draft = {
@@ -47,6 +49,8 @@ const emptyDraft: Draft = {
   start_time: '',
   distance_km: '',
   elevation_m: '',
+  time_minutes: '',
+  laps: '',
 };
 
 export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props) {
@@ -55,7 +59,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState({ distance_km: '', elevation_m: '' });
+  const [editDraft, setEditDraft] = useState({ distance_km: '', elevation_m: '', time_minutes: '', laps: '' });
 
   const selectedRace = useMemo(
     () => races.find((r) => r.id === selectedRaceId) ?? races[0] ?? null,
@@ -72,21 +76,57 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const existingCategories = new Set(details.map((d) => d.category));
   const availableCategories = CATEGORY_ORDER.filter((c) => !existingCategories.has(c));
 
+  const isCriterium = selectedRace?.discipline === 'Criterium';
+
+  const validateValues = (
+    distance: string,
+    elevation: string,
+    timeMinutes: string,
+    laps: string
+  ): string | null => {
+    const hasDistance = distance !== '';
+    const hasTime = timeMinutes !== '';
+    if (!hasDistance && !hasTime) {
+      return 'Enter a distance OR a time + laps value (not both).';
+    }
+    if (hasDistance && hasTime) {
+      return 'Enter a distance OR a time + laps value — never both.';
+    }
+    if (hasTime && !isCriterium) {
+      return 'Time + laps can only be used for Criterium races.';
+    }
+    if (hasDistance && (Number.isNaN(Number(distance)) || Number(distance) <= 0)) {
+      return 'Distance must be a number greater than 0 (decimals allowed, e.g. 28.8).';
+    }
+    if (hasTime && (Number.isNaN(Number(timeMinutes)) || Number(timeMinutes) <= 0)) {
+      return 'Time must be a number of minutes greater than 0 (e.g. 60).';
+    }
+    if (laps !== '' && (Number.isNaN(Number(laps)) || Number(laps) < 0)) {
+      return 'Laps must be 0 or more, and can only be set together with a time.';
+    }
+    if (laps !== '' && !hasTime) {
+      return 'Laps can only be set together with a time.';
+    }
+    if (elevation && (Number.isNaN(Number(elevation)) || Number(elevation) <= 0)) {
+      return 'Elevation must be a number greater than 0, or left empty.';
+    }
+    return null;
+  };
+
   const addDetail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRace) return;
     const distance = draft.distance_km.trim();
     const elevation = draft.elevation_m.trim();
+    const timeMinutes = draft.time_minutes.trim();
+    const laps = draft.laps.trim();
     if (!draft.race_date || !draft.start_time) {
       setError('Pick a race date and start time.');
       return;
     }
-    if (!distance || Number.isNaN(Number(distance)) || Number(distance) <= 0) {
-      setError('Enter a distance greater than 0 km (decimals allowed, e.g. 28.8).');
-      return;
-    }
-    if (elevation && (Number.isNaN(Number(elevation)) || Number(elevation) <= 0)) {
-      setError('Elevation must be a number greater than 0, or left empty.');
+    const validationError = validateValues(distance, elevation, timeMinutes, laps);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setBusy(true);
@@ -96,8 +136,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       category: draft.category,
       race_date: draft.race_date,
       start_time: `${draft.start_time}:00`,
-      distance_km: Number(distance),
+      distance_km: distance ? Number(distance) : null,
       elevation_m: elevation ? Number(elevation) : null,
+      time_minutes: timeMinutes ? Number(timeMinutes) : null,
+      laps: laps ? Number(laps) : null,
     });
     setBusy(false);
     if (insertError) {
@@ -111,8 +153,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const startEdit = (detail: RaceCategoryDetail) => {
     setEditingId(detail.id);
     setEditDraft({
-      distance_km: String(detail.distance_km),
+      distance_km: detail.distance_km != null ? String(detail.distance_km) : '',
       elevation_m: detail.elevation_m != null ? String(detail.elevation_m) : '',
+      time_minutes: detail.time_minutes != null ? String(detail.time_minutes) : '',
+      laps: detail.laps != null ? String(detail.laps) : '',
     });
     setError(null);
   };
@@ -120,12 +164,11 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const saveEdit = async (detail: RaceCategoryDetail) => {
     const distance = editDraft.distance_km.trim();
     const elevation = editDraft.elevation_m.trim();
-    if (!distance || Number.isNaN(Number(distance)) || Number(distance) <= 0) {
-      setError('Enter a distance greater than 0 km (decimals allowed, e.g. 28.8).');
-      return;
-    }
-    if (elevation && (Number.isNaN(Number(elevation)) || Number(elevation) <= 0)) {
-      setError('Elevation must be a number greater than 0, or left empty.');
+    const timeMinutes = editDraft.time_minutes.trim();
+    const laps = editDraft.laps.trim();
+    const validationError = validateValues(distance, elevation, timeMinutes, laps);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setBusy(true);
@@ -133,8 +176,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     const { error: updateError } = await supabase
       .from('race_details')
       .update({
-        distance_km: Number(distance),
+        distance_km: distance ? Number(distance) : null,
         elevation_m: elevation ? Number(elevation) : null,
+        time_minutes: timeMinutes ? Number(timeMinutes) : null,
+        laps: laps ? Number(laps) : null,
       })
       .eq('id', detail.id);
     setBusy(false);
@@ -219,6 +264,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Race date</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Start</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Distance</th>
+                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Time + laps</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Elevation</th>
                 <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
               </tr>
@@ -251,6 +297,33 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                         />
                       ) : (
                         formatDistance(detail.distance_km)
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-slate-700">
+                      {editingId === detail.id && isCriterium ? (
+                        <span className="inline-flex items-center gap-1">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={editDraft.time_minutes}
+                            disabled={busy}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, time_minutes: e.target.value }))}
+                            className="w-16 rounded-lg border border-primary-300 px-2 py-1 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label={`Time in minutes for ${categoryLabels[detail.category]}`}
+                          />
+                          <span className="text-slate-400">+</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={editDraft.laps}
+                            disabled={busy}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, laps: e.target.value }))}
+                            className="w-14 rounded-lg border border-primary-300 px-2 py-1 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label={`Laps for ${categoryLabels[detail.category]}`}
+                          />
+                        </span>
+                      ) : (
+                        formatTimeLaps(detail.time_minutes, detail.laps)
                       )}
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-700">
@@ -372,13 +445,44 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                 id="add-distance"
                 type="text"
                 inputMode="decimal"
-                required
                 placeholder="e.g. 28.8"
                 value={draft.distance_km}
                 onChange={(e) => setDraft((d) => ({ ...d, distance_km: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>
+            {isCriterium && (
+              <>
+                <div>
+                  <label htmlFor="add-time" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Time (min)
+                  </label>
+                  <input
+                    id="add-time"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="e.g. 60"
+                    value={draft.time_minutes}
+                    onChange={(e) => setDraft((d) => ({ ...d, time_minutes: e.target.value }))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="add-laps" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Laps
+                  </label>
+                  <input
+                    id="add-laps"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="e.g. 1"
+                    value={draft.laps}
+                    onChange={(e) => setDraft((d) => ({ ...d, laps: e.target.value }))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
+              </>
+            )}
             <div>
               <label htmlFor="add-elevation" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Elevation (m)
