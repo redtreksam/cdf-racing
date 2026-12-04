@@ -16,8 +16,9 @@ import {
   ChevronRight,
   Table2,
   Clock3,
+  Plane,
 } from 'lucide-react';
-import type { RaceCategory, RaceWithDetails } from '@/lib/supabase';
+import type { RaceCategory, RaceFlight, RaceWithDetails } from '@/lib/supabase';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
 import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
@@ -28,7 +29,7 @@ type Props = {
   onClose: () => void;
 };
 
-type Tab = 'overview' | 'race-details' | 'course' | 'accommodation' | 'documents';
+type Tab = 'overview' | 'race-details' | 'flights' | 'course' | 'accommodation' | 'documents';
 
 const categoryLabels: Record<RaceCategory, string> = {
   men_elite: "Men's Elite",
@@ -61,6 +62,7 @@ export default function RaceDetail({ race, onClose }: Props) {
   const tabs: { id: Tab; label: string; icon: typeof MapIcon; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: FileText },
     { id: 'race-details', label: 'Race Details', icon: Table2, badge: race.race_details.length },
+    { id: 'flights', label: 'Staff Flights', icon: Plane, badge: race.race_flights.length },
     { id: 'course', label: 'Course Map', icon: MapIcon },
     { id: 'accommodation', label: 'Accommodation', icon: Home, badge: race.accommodations.length },
     { id: 'documents', label: 'Documents', icon: FileText, badge: race.documents.length },
@@ -170,6 +172,7 @@ export default function RaceDetail({ race, onClose }: Props) {
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 scrollbar-thin">
           {tab === 'overview' && <OverviewTab race={race} />}
           {tab === 'race-details' && <RaceDetailsTab race={race} />}
+          {tab === 'flights' && <FlightsTab race={race} />}
           {tab === 'course' && <CourseTab race={race} />}
           {tab === 'accommodation' && <AccommodationTab race={race} />}
           {tab === 'documents' && <DocumentsTab race={race} />}
@@ -292,6 +295,72 @@ function formatRaceTime(time: string): string {
   const [hourValue, minute] = time.split(':');
   const hour = Number(hourValue);
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+}
+
+function FlightsTab({ race }: { race: RaceWithDetails }) {
+  if (race.race_flights.length === 0) {
+    return (
+      <EmptyState
+        icon={<Plane className="h-8 w-8" />}
+        title="No flights yet"
+        message="Staff flights for this race will appear here once they're added."
+      />
+    );
+  }
+
+  const flights = [...race.race_flights].sort(
+    (a, b) =>
+      `${a.flight_date}T${a.departure_time}`.localeCompare(`${b.flight_date}T${b.departure_time}`)
+  );
+
+  return (
+    <div className="animate-fade-in">
+      <div className="mb-4">
+        <h4 className="font-display text-lg font-bold text-slate-900">Staff flights</h4>
+        <p className="mt-1 text-sm text-slate-500">
+          Travel arrangements for staff attending this race.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        {flights.map((flight) => (
+          <div
+            key={flight.id}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1 text-xs font-bold text-primary-700 ring-1 ring-inset ring-primary-200">
+                <Plane className="h-3.5 w-3.5" />
+                {flight.flight_number}
+              </span>
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                {formatDate(flight.flight_date)}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+              <div>
+                <p className="font-display text-lg font-bold text-slate-900">{formatRaceTime(flight.departure_time)}</p>
+                <p className="mt-0.5 flex items-start gap-1.5 text-sm text-slate-500">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span>{flight.departure_airport}</span>
+                </p>
+              </div>
+              <span className="h-px w-8 bg-slate-200" aria-hidden="true" />
+              <div className="text-right">
+                <p className="font-display text-lg font-bold text-slate-900">{formatRaceTime(flight.arrival_time)}</p>
+                <p className="mt-0.5 flex items-start justify-end gap-1.5 text-sm text-slate-500">
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span>{flight.arrival_airport}</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function StatBox({ label, value }: { label: string; value: string }) {

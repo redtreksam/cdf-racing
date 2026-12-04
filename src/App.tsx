@@ -52,7 +52,7 @@ export default function App() {
   const refreshRaces = useCallback(async () => {
     const { data, error } = await supabase
       .from('races')
-      .select('*, accommodations(*), documents(*), race_details(*)')
+      .select('*, accommodations(*), documents(*), race_details(*), race_flights(*)')
       .order('date', { ascending: true });
     if (error) throw error;
     setRaces((data ?? []) as unknown as RaceWithDetails[]);

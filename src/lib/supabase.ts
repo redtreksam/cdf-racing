@@ -68,6 +68,18 @@ export type RaceCategoryDetail = {
   created_at: string;
 };
 
+export type RaceFlight = {
+  id: string;
+  race_id: string;
+  flight_date: string;
+  flight_number: string;
+  departure_time: string;
+  departure_airport: string;
+  arrival_time: string;
+  arrival_airport: string;
+  created_at: string;
+};
+
 export type TeamMemberLicence = {
   id: string;
   team_member_id: string;
@@ -117,4 +129,5 @@ export type RaceWithDetails = Race & {
   accommodations: Accommodation[];
   documents: RaceDocument[];
   race_details: RaceCategoryDetail[];
+  race_flights: RaceFlight[];
 };
