@@ -37,7 +37,8 @@ const categoryLabels: Record<RaceCategory, string> = {
   men_u19: "Men's U19",
   women_u19: "Women's U19",
   men_u23: "Men's U23",
-  women_u23: "Women's U23"
+  women_u23: "Women's U23",
+  women_elite_u23: "Women's Elite & U23"
 };
 
 export default function RaceDetail({ race, onClose }: Props) {
@@ -235,7 +236,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
   }
 
   const details = [...race.race_details].sort((a, b) => {
-    const order: RaceCategory[] = ['men_elite', 'women_elite', 'men_u23', 'women_u23', 'men_u19', 'women_u19'];
+    const order: RaceCategory[] = ['men_elite', 'women_elite', 'men_u23', 'women_u23', 'women_elite_u23', 'men_u19', 'women_u19'];
     return order.indexOf(a.category) - order.indexOf(b.category);
   });
 
