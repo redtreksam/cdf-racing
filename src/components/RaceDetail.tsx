@@ -245,16 +245,6 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
         </p>
       </div>
 
-      {saveError && (
-        <p className="mb-3 rounded-xl border border-error-200 bg-error-50 px-3 py-2 text-sm font-medium text-error-700">
-          {saveError}
-        </p>
-      )}
-      {saveError && (
-        <p className="mb-3 rounded-xl border border-error-200 bg-error-50 px-3 py-2 text-sm font-medium text-error-700">
-          {saveError}
-        </p>
-      )}
       <div className="overflow-hidden rounded-2xl border border-slate-200">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left">
