@@ -177,9 +177,9 @@ export default function App() {
             onChanged={refreshRaces}
           />
         ) : activeTab === 'team' ? (
-          <TeamList members={teamMembers} loading={loading} />
+          <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} />
         ) : activeTab === 'staff' ? (
-          <StaffList members={staffMembers} loading={loading} />
+          <StaffList members={staffMembers} loading={loading} isAdmin={isAdmin} />
         ) : (
           <>
             {/* Toolbar */}

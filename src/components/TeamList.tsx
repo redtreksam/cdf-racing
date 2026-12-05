@@ -16,9 +16,10 @@ import {
 type Props = {
   members: TeamMember[];
   loading: boolean;
+  isAdmin: boolean;
 };
 
-export default function TeamList({ members, loading }: Props) {
+export default function TeamList({ members, loading, isAdmin }: Props) {
   const [query, setQuery] = useState('');
   const [ageCategory, setAgeCategory] = useState('all');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -264,33 +265,41 @@ export default function TeamList({ members, loading }: Props) {
                           <td className="px-5 py-4">
                             <label>
                               <span className="sr-only">Age category for {member.first_name} {member.surname}</span>
-                              <select
-                                value={member.age_category}
-                                onChange={(event) => handleAgeCategoryChange(member, event.target.value as AgeCategory)}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-                              >
-                                {AGE_CATEGORIES.map((category) => (
-                                  <option key={category} value={category}>
-                                    {category}
-                                  </option>
-                                ))}
-                              </select>
+                              {isAdmin ? (
+                                <select
+                                  value={member.age_category}
+                                  onChange={(event) => handleAgeCategoryChange(member, event.target.value as AgeCategory)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                                >
+                                  {AGE_CATEGORIES.map((category) => (
+                                    <option key={category} value={category}>
+                                      {category}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-sm text-slate-600">{member.age_category}</span>
+                              )}
                             </label>
                           </td>
                           <td className="px-5 py-4">
                             <label>
                               <span className="sr-only">Gender for {member.first_name} {member.surname}</span>
-                              <select
-                                value={member.gender}
-                                onChange={(event) => handleGenderChange(member, event.target.value as Gender)}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-                              >
-                                {GENDERS.map((g) => (
-                                  <option key={g} value={g}>
-                                    {g}
-                                  </option>
-                                ))}
-                              </select>
+                              {isAdmin ? (
+                                <select
+                                  value={member.gender}
+                                  onChange={(event) => handleGenderChange(member, event.target.value as Gender)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                                >
+                                  {GENDERS.map((g) => (
+                                    <option key={g} value={g}>
+                                      {g}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-sm text-slate-600">{member.gender}</span>
+                              )}
                             </label>
                           </td>
                           <td className="px-5 py-4 text-sm text-slate-600">
@@ -328,16 +337,18 @@ export default function TeamList({ members, loading }: Props) {
                                   >
                                     <Download className="h-3.5 w-3.5" />
                                   </button>
-                                  <button
-                                    onClick={() => handleDelete(licence)}
-                                    className="rounded p-1 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
-                                    title="Remove"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => handleDelete(licence)}
+                                      className="rounded p-1 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
+                                      title="Remove"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
                                 </div>
                               ))}
-                              {canAdd && (
+                              {isAdmin && canAdd && (
                                 <label className={`inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                                   licences.length === 0
                                     ? 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100'
@@ -365,21 +376,25 @@ export default function TeamList({ members, loading }: Props) {
                             </div>
                           </td>
                           <td className="px-5 py-4">
-                            <button
-                              onClick={() => handlePslToggle(member)}
-                              role="switch"
-                              aria-checked={member.psl}
-                              aria-label={`PSL for ${member.first_name} ${member.surname}`}
-                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-100 ${
-                                member.psl ? 'bg-primary-600' : 'bg-slate-200'
-                              }`}
-                            >
-                              <span
-                                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                                  member.psl ? 'translate-x-5' : 'translate-x-0.5'
+                            {isAdmin ? (
+                              <button
+                                onClick={() => handlePslToggle(member)}
+                                role="switch"
+                                aria-checked={member.psl}
+                                aria-label={`PSL for ${member.first_name} ${member.surname}`}
+                                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-100 ${
+                                  member.psl ? 'bg-primary-600' : 'bg-slate-200'
                                 }`}
-                              />
-                            </button>
+                              >
+                                <span
+                                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                                    member.psl ? 'translate-x-5' : 'translate-x-0.5'
+                                  }`}
+                                />
+                              </button>
+                            ) : (
+                              <span className={`inline-block h-2.5 w-2.5 rounded-full ${member.psl ? 'bg-primary-500' : 'bg-slate-300'}`} title={member.psl ? 'PSL' : 'No PSL'} />
+                            )}
                           </td>
                         </tr>
                       );

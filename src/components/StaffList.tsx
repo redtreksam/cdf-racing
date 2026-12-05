@@ -5,6 +5,7 @@ import { supabase, type StaffMember } from '@/lib/supabase';
 type Props = {
   members: StaffMember[];
   loading: boolean;
+  isAdmin: boolean;
 };
 
 type AddForm = {
@@ -16,7 +17,7 @@ type AddForm = {
 
 const EMPTY_FORM: AddForm = { name: '', role: '', phone_number: '', email: '' };
 
-export default function StaffList({ members, loading }: Props) {
+export default function StaffList({ members, loading, isAdmin }: Props) {
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<AddForm>(EMPTY_FORM);
@@ -119,13 +120,15 @@ export default function StaffList({ members, loading }: Props) {
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder-slate-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
           />
         </div>
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700"
-        >
-          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          {showForm ? 'Cancel' : 'Add staff member'}
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700"
+          >
+            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+            {showForm ? 'Cancel' : 'Add staff member'}
+          </button>
+        )}
       </div>
 
       {showForm && (
@@ -224,7 +227,9 @@ export default function StaffList({ members, loading }: Props) {
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Role</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Phone number</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
-                  <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400"></th>
+                  {isAdmin && (
+                    <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400"></th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -245,13 +250,15 @@ export default function StaffList({ members, loading }: Props) {
                       </a>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <button
-                        onClick={() => handleDelete(member)}
-                        className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
-                        title={`Remove ${member.name}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {isAdmin ? (
+                        <button
+                          onClick={() => handleDelete(member)}
+                          className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
+                          title={`Remove ${member.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
