@@ -130,13 +130,24 @@ export type RaceTeamSelection = {
   created_at: string;
 };
 
+export type StaffMemberLicence = {
+  id: string;
+  staff_member_id: string;
+  storage_path: string;
+  file_name: string;
+  created_at: string;
+};
+
 export type StaffMember = {
   id: string;
   name: string;
   role: string;
   phone_number: string;
   email: string;
+  ac_licence_number: string | null;
+  uci_licence_number: string | null;
   created_at: string;
+  staff_member_licences?: StaffMemberLicence[];
 };
 
 export type RaceWithDetails = Race & {

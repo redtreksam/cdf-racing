@@ -44,7 +44,7 @@ export default function App() {
   const refreshStaffMembers = useCallback(async () => {
     const { data, error: staffError } = await supabase
       .from('staff_members')
-      .select('*')
+      .select('*, staff_member_licences(*)')
       .order('name', { ascending: true });
     if (staffError) throw staffError;
     return (data ?? []) as StaffMember[];
@@ -280,7 +280,7 @@ export default function App() {
         ) : activeTab === 'team' ? (
           <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} userEmail={session.email} />
         ) : activeTab === 'staff' ? (
-          <StaffList members={staffMembers} loading={loading} isAdmin={isAdmin} />
+          <StaffList members={staffMembers} loading={loading} isAdmin={isAdmin} userEmail={session.email} />
         ) : (
           <>
             {/* Toolbar */}

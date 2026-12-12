@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Mail, Pencil, Phone, Plus, Search, Trash2, UserCog, X } from 'lucide-react';
-import { supabase, type StaffMember } from '@/lib/supabase';
+import { AlertCircle, Download, FileText, Mail, Pencil, Phone, Plus, Search, Trash2, Upload, UserCog, X } from 'lucide-react';
+import {
+  AC_LICENCES_BUCKET,
+  ACCEPTED_LICENCE_TYPES,
+  MAX_LICENCE_FILES,
+  supabase,
+  type StaffMember,
+  type StaffMemberLicence,
+} from '@/lib/supabase';
 
 type Props = {
   members: StaffMember[];
   loading: boolean;
   isAdmin: boolean;
+  userEmail: string | null;
 };
 
 type StaffForm = {
@@ -13,11 +21,13 @@ type StaffForm = {
   role: string;
   phone_number: string;
   email: string;
+  ac_licence_number: string;
+  uci_licence_number: string;
 };
 
-const EMPTY_FORM: StaffForm = { name: '', role: '', phone_number: '', email: '' };
+const EMPTY_FORM: StaffForm = { name: '', role: '', phone_number: '', email: '', ac_licence_number: '', uci_licence_number: '' };
 
-export default function StaffList({ members, loading, isAdmin }: Props) {
+export default function StaffList({ members, loading, isAdmin, userEmail }: Props) {
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<StaffForm>(EMPTY_FORM);
@@ -25,6 +35,12 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<StaffForm>(EMPTY_FORM);
+  const [ownEditingId, setOwnEditingId] = useState<string | null>(null);
+  const [ownForm, setOwnForm] = useState({ ac_licence_number: '', uci_licence_number: '' });
+
+  const normalizedUserEmail = userEmail?.trim().toLowerCase() ?? null;
+  const isOwnRecord = (member: StaffMember) =>
+    normalizedUserEmail !== null && member.email.trim().toLowerCase() === normalizedUserEmail;
 
   const refresh = useCallback(() => {
     window.dispatchEvent(new Event('staff-members-changed'));
@@ -38,7 +54,9 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
         m.name.toLowerCase().includes(q) ||
         m.role.toLowerCase().includes(q) ||
         m.phone_number.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q)
+        m.email.toLowerCase().includes(q) ||
+        (m.ac_licence_number ?? '').toLowerCase().includes(q) ||
+        (m.uci_licence_number ?? '').toLowerCase().includes(q)
     );
   }, [members, query]);
 
@@ -66,6 +84,8 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
         role: form.role.trim(),
         phone_number: form.phone_number.trim(),
         email: form.email.trim(),
+        ac_licence_number: form.ac_licence_number.trim() || null,
+        uci_licence_number: form.uci_licence_number.trim() || null,
       });
       if (error) throw error;
       setForm(EMPTY_FORM);
@@ -85,6 +105,8 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
       role: member.role,
       phone_number: member.phone_number,
       email: member.email,
+      ac_licence_number: member.ac_licence_number ?? '',
+      uci_licence_number: member.uci_licence_number ?? '',
     });
     setActionError(null);
   }
@@ -109,6 +131,8 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
           role: editForm.role.trim(),
           phone_number: editForm.phone_number.trim(),
           email: editForm.email.trim(),
+          ac_licence_number: editForm.ac_licence_number.trim() || null,
+          uci_licence_number: editForm.uci_licence_number.trim() || null,
         })
         .eq('id', member.id);
       if (error) throw error;
@@ -121,11 +145,47 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
     }
   }
 
-  async function handleDelete(member: StaffMember) {
-    if (!window.confirm(`Remove ${member.name} from the staff list?`)) return;
+  function startOwnEdit(member: StaffMember) {
+    setOwnEditingId(member.id);
+    setOwnForm({
+      ac_licence_number: member.ac_licence_number ?? '',
+      uci_licence_number: member.uci_licence_number ?? '',
+    });
+    setActionError(null);
+  }
+
+  function cancelOwnEdit() {
+    setOwnEditingId(null);
+    setOwnForm({ ac_licence_number: '', uci_licence_number: '' });
+  }
+
+  async function saveOwnLicenceNumbers() {
     setSubmitting(true);
     setActionError(null);
     try {
+      const { error } = await supabase.rpc('update_own_staff_licence_numbers', {
+        p_ac_licence_number: ownForm.ac_licence_number.trim(),
+        p_uci_licence_number: ownForm.uci_licence_number.trim(),
+      });
+      if (error) throw error;
+      cancelOwnEdit();
+      refresh();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not save your licence numbers. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteMember(member: StaffMember) {
+    if (!window.confirm(`Remove ${member.name} from the staff list? Their licence files are removed too.`)) return;
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const paths = (member.staff_member_licences ?? []).map((l) => l.storage_path);
+      if (paths.length > 0) {
+        await supabase.storage.from(AC_LICENCES_BUCKET).remove(paths);
+      }
       const { error } = await supabase.from('staff_members').delete().eq('id', member.id);
       if (error) throw error;
       refresh();
@@ -133,6 +193,74 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
       setActionError(e instanceof Error ? e.message : 'Could not remove staff member. Please try again.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleUpload(member: StaffMember, files: FileList) {
+    const existing = member.staff_member_licences ?? [];
+    const room = MAX_LICENCE_FILES - existing.length;
+    if (room <= 0) {
+      setActionError(`Each staff member can have a maximum of ${MAX_LICENCE_FILES} licence files.`);
+      return;
+    }
+
+    const selected = Array.from(files).slice(0, room);
+    if (selected.length === 0) return;
+
+    setActionError(null);
+    try {
+      for (const file of selected) {
+        if (!ACCEPTED_LICENCE_TYPES.includes(file.type)) {
+          throw new Error('Only PDF or image files are accepted.');
+        }
+        const ext = file.name.split('.').pop() ?? 'file';
+        const path = `${member.id}/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from(AC_LICENCES_BUCKET)
+          .upload(path, file, { contentType: file.type, upsert: false });
+        if (upErr) throw upErr;
+        const { error: rowErr } = await supabase
+          .from('staff_member_licences')
+          .insert({ staff_member_id: member.id, storage_path: path, file_name: file.name });
+        if (rowErr) {
+          await supabase.storage.from(AC_LICENCES_BUCKET).remove([path]);
+          throw rowErr;
+        }
+      }
+      refresh();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not upload the file. Please try again.');
+    }
+  }
+
+  async function handleDeleteLicence(licence: StaffMemberLicence) {
+    setActionError(null);
+    try {
+      const { error: rowErr } = await supabase
+        .from('staff_member_licences')
+        .delete()
+        .eq('id', licence.id);
+      if (rowErr) throw rowErr;
+      const { error: fileErr } = await supabase.storage
+        .from(AC_LICENCES_BUCKET)
+        .remove([licence.storage_path]);
+      if (fileErr) throw fileErr;
+      refresh();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not remove the file. Please try again.');
+    }
+  }
+
+  async function handleDownload(licence: StaffMemberLicence) {
+    setActionError(null);
+    try {
+      const { data, error } = await supabase.storage
+        .from(AC_LICENCES_BUCKET)
+        .createSignedUrl(licence.storage_path, 60);
+      if (error || !data?.signedUrl) throw error ?? new Error('Could not generate a download link.');
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not download the file. Please try again.');
     }
   }
 
@@ -171,7 +299,7 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, role, phone, or email"
+            placeholder="Search by name, role, phone, email, or licence no."
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder-slate-400 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
           />
         </div>
@@ -238,6 +366,26 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
               className={formInputClass}
             />
           </div>
+          <div>
+            <label className={labelClass}>AC Licence no. (optional)</label>
+            <input
+              type="text"
+              value={form.ac_licence_number}
+              onChange={(e) => setForm((f) => ({ ...f, ac_licence_number: e.target.value }))}
+              placeholder="e.g. 12345678"
+              className={formInputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>UCI Licence no. (optional)</label>
+            <input
+              type="text"
+              value={form.uci_licence_number}
+              onChange={(e) => setForm((f) => ({ ...f, uci_licence_number: e.target.value }))}
+              placeholder="e.g. 100 666 12345 001"
+              className={formInputClass}
+            />
+          </div>
           <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-3">
             <button
               type="submit"
@@ -285,23 +433,29 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
       ) : (
         <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left">
+            <table className="w-full min-w-[1180px] text-left">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Name</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Role</th>
+                  <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence no.</th>
+                  <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">UCI Licence no.</th>
+                  <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Phone number</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
-                  {isAdmin && (
+                  {(isAdmin || members.some(isOwnRecord)) && (
                     <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
                   )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredMembers.map((member) => {
+                  const licences = member.staff_member_licences ?? [];
+                  const canAdd = licences.length < MAX_LICENCE_FILES;
                   const isEditing = editingId === member.id;
+                  const isOwnEditing = ownEditingId === member.id;
                   return (
-                    <tr key={member.id} className="align-middle transition-colors hover:bg-primary-50/40">
+                    <tr key={member.id} className="align-top transition-colors hover:bg-primary-50/40">
                       <td className="px-5 py-4 text-sm font-semibold text-slate-800">
                         {isEditing ? (
                           <input
@@ -329,6 +483,90 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
                         ) : (
                           member.role
                         )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {isEditing || isOwnEditing ? (
+                          <input
+                            type="text"
+                            value={isEditing ? editForm.ac_licence_number : ownForm.ac_licence_number}
+                            disabled={submitting}
+                            onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, ac_licence_number: e.target.value })) : setOwnForm((f) => ({ ...f, ac_licence_number: e.target.value })))}
+                            className={inputClass}
+                            aria-label={`AC licence number for ${member.name}`}
+                          />
+                        ) : (
+                          member.ac_licence_number ?? <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {isEditing || isOwnEditing ? (
+                          <input
+                            type="text"
+                            value={isEditing ? editForm.uci_licence_number : ownForm.uci_licence_number}
+                            disabled={submitting}
+                            onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, uci_licence_number: e.target.value })) : setOwnForm((f) => ({ ...f, uci_licence_number: e.target.value })))}
+                            className={inputClass}
+                            aria-label={`UCI licence number for ${member.name}`}
+                          />
+                        ) : (
+                          member.uci_licence_number ?? <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-col gap-1.5">
+                          {licences.map((licence) => (
+                            <div
+                              key={licence.id}
+                              className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs"
+                            >
+                              <FileText className="h-4 w-4 shrink-0 text-primary-500" />
+                              <span className="max-w-[12rem] truncate font-medium text-slate-700" title={licence.file_name}>
+                                {licence.file_name}
+                              </span>
+                              <button
+                                onClick={() => handleDownload(licence)}
+                                className="ml-auto rounded p-1 text-slate-400 transition-colors hover:bg-primary-100 hover:text-primary-700"
+                                title="Download"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                              {isAdmin && (
+                                <button
+                                  onClick={() => handleDeleteLicence(licence)}
+                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
+                                  title="Remove"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {(isAdmin || isOwnRecord(member)) && canAdd && (
+                            <label className={`inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                              licences.length === 0
+                                ? 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100'
+                                : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                            }`}>
+                              <Upload className="h-3.5 w-3.5" />
+                              {licences.length === 0 ? 'Upload AC Licence' : 'Add another'}
+                              <input
+                                type="file"
+                                accept={ACCEPTED_LICENCE_TYPES.join(',')}
+                                multiple
+                                className="hidden"
+                                onChange={(event) => {
+                                  if (event.target.files && event.target.files.length > 0) {
+                                    handleUpload(member, event.target.files);
+                                    event.target.value = '';
+                                  }
+                                }}
+                              />
+                            </label>
+                          )}
+                          {!canAdd && licences.length === 0 && (
+                            <span className="text-xs text-slate-400">Max files reached</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-4 text-sm text-slate-600">
                         {isEditing ? (
@@ -364,9 +602,9 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
                           </a>
                         )}
                       </td>
-                      <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
-                        {isAdmin ? (
-                          isEditing ? (
+                      {(isAdmin || isOwnRecord(member)) && (
+                        <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
+                          {isEditing ? (
                             <span className="inline-flex justify-end gap-2">
                               <button
                                 onClick={() => saveEdit(member)}
@@ -383,28 +621,59 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
                                 Cancel
                               </button>
                             </span>
-                          ) : (
+                          ) : isOwnEditing ? (
                             <span className="inline-flex justify-end gap-2">
                               <button
-                                onClick={() => startEdit(member)}
+                                onClick={saveOwnLicenceNumbers}
                                 disabled={submitting}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
                               >
-                                <Pencil className="h-3.5 w-3.5" />
-                                Edit
+                                Save
                               </button>
                               <button
-                                onClick={() => handleDelete(member)}
+                                onClick={cancelOwnEdit}
                                 disabled={submitting}
-                                className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Remove
+                                Cancel
                               </button>
                             </span>
-                          )
-                        ) : null}
-                      </td>
+                          ) : (
+                            <span className="inline-flex justify-end gap-2">
+                              {isAdmin && (
+                                <button
+                                  onClick={() => startEdit(member)}
+                                  disabled={submitting}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit
+                                </button>
+                              )}
+                              {!isAdmin && isOwnRecord(member) && (
+                                <button
+                                  onClick={() => startOwnEdit(member)}
+                                  disabled={submitting}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit my details
+                                </button>
+                              )}
+                              {isAdmin && (
+                                <button
+                                  onClick={() => handleDeleteMember(member)}
+                                  disabled={submitting}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Remove
+                                </button>
+                              )}
+                            </span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
