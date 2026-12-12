@@ -19,10 +19,11 @@
 - Admin panel is its own dedicated tab; races management table on top, "Category schedule" editor below.
 - Race form fields: name, discipline, start/end date, status, location, description, total distance/elevation, course map link, Google Maps embed URL (interactive map on race page).
 - Delete actions use confirmations, especially for cascading deletes (races → schedule/flights/accommodation/documents; riders → licence files).
-- Team List: "Add rider" form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit with Save/Cancel. Staff tab similar (name, role, phone, email). Non-admins read-only, except self-service edits (below).
+- Team List: "Add rider" form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit with Save/Cancel. Staff tab similar (name, role, phone, email). Non-admins read-only, except self-service edits.
 - Riders see "Edit my details" on their own row (matched by sign-in email); admins retain Edit/Remove on all rows. Rider edit mode includes phone, email, and AC licence number (set or clear).
 - Admin PSL toggle: on/off switch in each rider's PSL column; riders cannot change PSL.
 - Category schedule editor: full-row edit (category dropdown, race date, start time, distance, time + laps, elevation); re-sorts on save; validation — date required, distance vs time+laps rules.
+- Flight forms: departure/arrival airports are shared dropdown components (both add form and inline edit rows) with fixed airport list — Adelaide (ADL), Brisbane (BNE), Canberra (CBR), Launceston (LSN), Melbourne (MEL), Perth (PER), Sydney (SYD) — plus an "Other…" option revealing a free-text input; existing values outside the list open into the free-text box.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -35,6 +36,7 @@
 - Known email issue: Supabase default Magic Link template sends a link instead of the code; fix is dashboard-side (`{{ .Token }}`).
 - Built-in mailer limits (2 emails/hour, owner-only delivery until DB claimed); agreed path: claim DB → verify domain in Resend → API key → custom SMTP (smtp.resend.com, port 465).
 - Database-first workflow: schema changes applied before UI work.
+- Airport dropdowns implemented as form-only change (airport fields remain free text in DB, so no migration); shared reusable component used in both add and edit contexts.
 - Criterium categories: distance OR (time + laps), never both; time+laps fields only for criterium discipline.
 - Multiple rows per category per race allowed; duplicates ordered by race date.
 - `race_flights` table per race with admin CRUD and public tab; race deletion cascades to child rows.
@@ -50,3 +52,4 @@
 - Whether elevation should appear at race-level summary (already editable in race form).
 - Account recovery relies on admin-managed access if a user loses their mailbox.
 - Rider self-email change implications (sign-in address sync) not yet stress-tested across flows.
+- Airport list is fixed in the dropdown component; new airports require code edits unless moved to a lookup table.
