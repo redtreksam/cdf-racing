@@ -81,7 +81,15 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState({ distance_km: '', elevation_m: '', time_minutes: '', laps: '' });
+  const [editDraft, setEditDraft] = useState({
+    category: 'men_elite' as RaceCategory,
+    race_date: '',
+    start_time: '',
+    distance_km: '',
+    elevation_m: '',
+    time_minutes: '',
+    laps: '',
+  });
   const [flightDraft, setFlightDraft] = useState<FlightDraft>(emptyFlightDraft);
   const [editingFlightId, setEditingFlightId] = useState<string | null>(null);
   const [flightEditDraft, setFlightEditDraft] = useState<FlightDraft>(emptyFlightDraft);
@@ -189,6 +197,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const startEdit = (detail: RaceCategoryDetail) => {
     setEditingId(detail.id);
     setEditDraft({
+      category: detail.category,
+      race_date: detail.race_date,
+      start_time: detail.start_time ? detail.start_time.slice(0, 5) : '',
       distance_km: detail.distance_km != null ? String(detail.distance_km) : '',
       elevation_m: detail.elevation_m != null ? String(detail.elevation_m) : '',
       time_minutes: detail.time_minutes != null ? String(detail.time_minutes) : '',
@@ -202,6 +213,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     const elevation = editDraft.elevation_m.trim();
     const timeMinutes = editDraft.time_minutes.trim();
     const laps = editDraft.laps.trim();
+    if (!editDraft.race_date) {
+      setError('Pick a race date.');
+      return;
+    }
     const validationError = validateValues(distance, elevation, timeMinutes, laps);
     if (validationError) {
       setError(validationError);
@@ -212,6 +227,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     const { error: updateError } = await supabase
       .from('race_details')
       .update({
+        category: editDraft.category,
+        race_date: editDraft.race_date,
+        start_time: editDraft.start_time ? `${editDraft.start_time}:00` : null,
         distance_km: distance ? Number(distance) : null,
         elevation_m: elevation ? Number(elevation) : null,
         time_minutes: timeMinutes ? Number(timeMinutes) : null,
@@ -420,11 +438,51 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                 details.map((detail) => (
                   <tr key={detail.id} className="transition-colors hover:bg-primary-50/40">
                     <td className="px-4 py-3 text-sm font-semibold text-slate-800">
-                      {categoryLabels[detail.category]}
+                      {editingId === detail.id ? (
+                        <select
+                          value={editDraft.category}
+                          disabled={busy}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, category: e.target.value as RaceCategory }))}
+                          className="rounded-lg border border-primary-300 px-2 py-1 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                          aria-label={`Category for ${categoryLabels[detail.category]}`}
+                        >
+                          {CATEGORY_ORDER.map((c) => (
+                            <option key={c} value={c}>
+                              {categoryLabels[c]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        categoryLabels[detail.category]
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{formatDate(detail.race_date)}</td>
                     <td className="px-4 py-3 text-sm text-slate-600">
-                      {detail.start_time ? detail.start_time.slice(0, 5) : '—'}
+                      {editingId === detail.id ? (
+                        <input
+                          type="date"
+                          value={editDraft.race_date}
+                          disabled={busy}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, race_date: e.target.value }))}
+                          className="rounded-lg border border-primary-300 px-2 py-1 text-sm text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                          aria-label={`Race date for ${categoryLabels[detail.category]}`}
+                        />
+                      ) : (
+                        formatDate(detail.race_date)
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-600">
+                      {editingId === detail.id ? (
+                        <input
+                          type="time"
+                          value={editDraft.start_time}
+                          disabled={busy}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, start_time: e.target.value }))}
+                          className="rounded-lg border border-primary-300 px-2 py-1 text-sm text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                          aria-label={`Start time for ${categoryLabels[detail.category]}`}
+                        />
+                      ) : (
+                        detail.start_time ? detail.start_time.slice(0, 5) : '—'
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-700">
                       {editingId === detail.id ? (
