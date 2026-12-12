@@ -502,7 +502,7 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Attachments</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">PSL</th>
                       {isAdmin && (
-                        <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
+                        <th className="sticky right-0 bg-slate-50 px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400 shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.15)]">Actions</th>
                       )}
                     </tr>
                   </thead>
@@ -709,7 +709,7 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                             )}
                           </td>
                           {isAdmin && (
-                            <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
+                            <td className="sticky right-0 bg-white px-5 py-4 text-right text-sm whitespace-nowrap shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.15)]">
                               {isEditing ? (
                                 <span className="inline-flex justify-end gap-2">
                                   <button
