@@ -17,6 +17,9 @@
 - Distance formatting: at most one decimal place via shared helper. Duration + laps: e.g. "60 min + 1 lap".
 - Flights list sorted by date then departure time; friendly empty-state message when no flights exist.
 - Auth UX: full-app sign-in gate; top bar shows user email, Admin badge when applicable, Sign out button. Admin-only "Users" tab in top menu.
+- Admin panel layout: Races management table at the top, category schedule editor below under a "Category schedule" heading.
+- Race form fields: name, discipline, start/end date (end optional), status, location, description, total distance, total elevation, course map link, and map embed URL (Google Maps "Embed a map" share link → interactive map on race page).
+- Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents).
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -33,8 +36,10 @@
 - Criterium categories: distance OR (time + laps), never both; time+laps fields only for criterium discipline in admin editor.
 - Multiple rows per category per race allowed; duplicate-category rows ordered by race date in admin and public tables.
 - Race flights feature (complete): `race_flights` table linked per race; admin CRUD with required-field validation; public tab on race detail.
-- Admin UI coverage (as of last audit): category schedule CRUD ✓, staff flights CRUD ✓, staff add/remove ✓ (no detail editing), team member inline edit of age category/gender/PSL/licence files ✓ (no add/remove, no contact editing), no race create/edit.
-- Requested admin expansion (in progress): full races management (create/edit/delete races: name, dates, location, discipline, description, distance, elevation, course maps), add/remove riders + contact editing in TeamList, edit staff details in StaffList. Planned order: races → team members → staff editing. All writes flow through existing admin-only DB rules; no schema changes needed.
+- Race deletion cascades to child rows (schedule, flights, accommodation, documents) — verified safe.
+- Known disciplines in DB: Road Race, Stage Race, Criterium, Time Trial (one blank). Admin race form offers these plus Gravel and Cyclocross.
+- Admin UI coverage: races management ✓ (create/edit/delete incl. course map link + embed URL), category schedule CRUD ✓, staff flights CRUD ✓, staff add/remove ✓ (no detail editing), team member inline edit of age category/gender/PSL/licence files ✓ (no add/remove, no contact editing).
+- Requested admin expansion (in progress): add/remove riders + contact editing in TeamList, edit staff details in StaffList. Planned order: races (done) → team members → staff editing. All writes flow through existing admin-only DB rules; no schema changes needed.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
@@ -45,5 +50,5 @@
 - Whether the either/or distance vs time+laps rule should be validated in the admin editor.
 - Duplicate-category rows distinguishable only by race date — offered to add a label field (e.g. "Day 2"), pending user decision.
 - Offered to seed sample flight data for an upcoming race — pending user decision.
-- Whether elevation should be editable via UI form (part of pending races-management work) and shown at race-level summary.
+- Whether elevation should be shown at race-level summary (it is now editable via the race form).
 - Account recovery relies on admin-managed access if a user loses their mailbox.
