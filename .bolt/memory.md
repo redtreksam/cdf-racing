@@ -20,8 +20,9 @@
 - Admin panel layout: Races management table at the top, category schedule editor below under a "Category schedule" heading.
 - Race form fields: name, discipline, start/end date (end optional), status, location, description, total distance, total elevation, course map link, and map embed URL (Google Maps "Embed a map" share link → interactive map on race page).
 - Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents) and riders (licence files cleaned from storage).
-- Team List admin UX: "Add rider" button opens a form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit button turns contact fields editable with Save/Cancel. Non-admins see read-only lists.
-- Staff tab admin UX (complete): "Add staff" form (name, role, phone, email); per-row Edit button turns name, role, phone, email into editable fields with Save/Cancel; delete requires confirmation. Non-admins see read-only list.
+- Team List admin UX: "Add rider" form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit turns contact fields editable with Save/Cancel. Non-admins see read-only lists.
+- Staff tab admin UX (complete): "Add staff" form (name, role, phone, email); per-row Edit with Save/Cancel; delete requires confirmation. Non-admins read-only.
+- Category schedule editor (complete): Edit turns all fields editable — category (dropdown), race date (picker), start time (picker), plus distance, time + laps, elevation. List re-sorts on save. Same validation as add (date required; distance vs time+laps rules).
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -38,8 +39,7 @@
 - Race flights feature (complete): `race_flights` table linked per race; admin CRUD with required-field validation; public tab on race detail.
 - Race deletion cascades to child rows (schedule, flights, accommodation, documents) — verified safe.
 - Known disciplines in DB: Road Race, Stage Race, Criterium, Time Trial (one blank). Admin race form offers these plus Gravel and Cyclocross.
-- Admin UI coverage: races management ✓, category schedule CRUD ✓, staff flights CRUD ✓, team members full management ✓, staff full management ✓ (add, remove with confirmation, inline edit of name/role/phone/email). All writes flow through existing admin-only DB rules; no schema changes needed.
-- Admin expansion complete: races → team members → staff management (all done). No schema changes were needed for staff editing.
+- Admin UI coverage complete: races management, category schedule CRUD (incl. full-row edit of category/date/start time), staff flights CRUD, team members and staff full management. All writes flow through existing admin-only DB rules; no schema changes needed.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
@@ -47,7 +47,6 @@
 - Email delivery blocked until user completes SMTP migration (claim DB, verify domain in Resend, configure custom SMTP) — then confirm sign-in code emails arrive for all users.
 - Whether to add an automatic invite email when an admin adds a user — pending user decision.
 - Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
-- Whether the either/or distance vs time+laps rule should be validated in the admin editor.
 - Duplicate-category rows distinguishable only by race date — offered to add a label field (e.g. "Day 2"), pending user decision.
-- Whether elevation should be shown at race-level summary (it is now editable via the race form).
+- Whether elevation should be shown at race-level summary (it is editable via the race form).
 - Account recovery relies on admin-managed access if a user loses their mailbox.
