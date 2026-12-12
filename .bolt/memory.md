@@ -25,6 +25,7 @@
 - Category schedule editor: full-row edit (category dropdown, race date, start time, distance, time + laps, elevation); re-sorts on save; validation — date required, distance vs time+laps rules.
 - Flight forms: shared airport dropdown components (fixed list: ADL, BNE, CBR, LSN, MEL, PER, SYD) plus "Other…" free-text option; existing values outside the list open into the free-text box.
 - Stage Races: admin schedule table gains a "Stage" column; "Add a stage row" form picks a stage (existing stages + one new stage option). Rows grouped/listed stage by stage, rows can move between stages on edit. Public Race Details tab shows "Stage 1", "Stage 2"… sections, each with its own category table; non-stage races unchanged.
+- Team Documents tab: available to all signed-in users; documents grouped under category headings (Policy, Guide, General) with a search box (name or file name). Admins get "Add document" (name, category, file picker, max 25 MB) and delete with confirmation; everyone gets a Download button.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -32,7 +33,8 @@
 - Stack: Vite + React, Supabase backend (auth, DB, edge functions); existing `admin_users` table / `claim_admin` pattern retained.
 - Auth: sign-in required app-wide; RLS locks all reads. Passwordless email OTP (6-digit code). Admin account is OTP-only. Self-signup closed; accounts created by admins via Users tab; user create/delete via edge function.
 - Rider/staff self-service: own phone/email/licence numbers only, via secure server-side function (identity matched by sign-in email); cannot touch name, age category, gender, PSL, or others' records. Staff self-service uses its own DB function mirroring the rider one.
-- Rider licence uploads: storage bucket signed-in read, uploads restricted to owner's folder, deletion admin-only, max two documents (PDF/image). Staff now has a parallel licence-file table and storage rules mirroring the rider pattern exactly; staff AC/UCI columns added to staff table.
+- Rider licence uploads: storage bucket signed-in read, uploads restricted to owner's folder, deletion admin-only, max two documents (PDF/image). Staff has a parallel licence-file table and storage rules mirroring the rider pattern exactly; staff AC/UCI columns added to staff table.
+- Team documents: dedicated DB table + private storage bucket; RLS restricts reads to signed-in users, uploads/deletes admin-only. Downloads served via secure, expiring signed links — files never publicly accessible.
 - Email delivery: Supabase default Magic Link template sends a link instead of the code; fix is dashboard-side (`{{ .Token }}`). Agreed path: claim DB → verify domain in Resend → API key → custom SMTP (smtp.resend.com, port 465). Built-in mailer limits (2 emails/hour, owner-only delivery until DB claimed).
 - Database-first workflow: schema changes applied before UI work.
 - Team selections in a dedicated per-race DB table; race deletion and rider removal cascade automatically.
@@ -55,3 +57,4 @@
 - Team sizes fixed at 8 + 2 reserves; no age-category or PSL-based filtering on team selection dropdowns yet.
 - Stage details (e.g. per-stage course maps, accommodation, documents) currently race-level only — no per-stage assets yet.
 - Whether UCI licence numbers need to surface elsewhere (e.g. race entries, documents) — not yet requested.
+- Team Documents: document categories are a fixed set (Policy, Guide, General) — may need more/renamed categories later; 25 MB per-file cap unconfirmed with user.
