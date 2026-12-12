@@ -197,6 +197,43 @@ export default function App() {
         onSignOut={signOut}
       />
 
+      {isAdmin && (
+        <div className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                activeTab === 'admin'
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Manage races
+            </button>
+            <button
+              onClick={() => setActiveTab('team')}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                activeTab === 'team'
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Team List
+            </button>
+            <button
+              onClick={() => setActiveTab('staff')}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                activeTab === 'staff'
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Staff
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'races' && (
         <Hero
           imageUrl={HERO_IMAGE}
@@ -210,7 +247,7 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         {isAdmin && activeTab === 'users' ? (
           <UserManager currentUserId={session.userId} />
-        ) : isAdmin ? (
+        ) : isAdmin && activeTab === 'admin' ? (
           <RaceDetailsAdmin
             races={races}
             onSignOut={signOut}

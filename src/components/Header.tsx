@@ -1,6 +1,6 @@
-import { CalendarDays, LogOut, ShieldCheck, UserCog, UsersRound, Users } from 'lucide-react';
+import { CalendarDays, LayoutDashboard, LogOut, ShieldCheck, UserCog, UsersRound, Users } from 'lucide-react';
 
-export type ActiveTab = 'races' | 'team' | 'staff' | 'users';
+export type ActiveTab = 'races' | 'team' | 'staff' | 'users' | 'admin';
 
 type Props = {
   totalRaces: number;
@@ -76,6 +76,17 @@ export default function Header({
             Staff
             <span className="text-xs text-slate-400">{totalStaff}</span>
           </button>
+          {isAdmin && (
+            <button
+              onClick={() => onTabChange('admin')}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:flex-none ${
+                activeTab === 'admin' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              Admin
+            </button>
+          )}
           {isAdmin && (
             <button
               onClick={() => onTabChange('users')}
