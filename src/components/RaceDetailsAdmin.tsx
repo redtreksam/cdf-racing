@@ -10,6 +10,7 @@ import {
 import { formatDate } from '@/lib/date';
 import { formatDistance, formatTimeLaps } from '@/lib/format';
 import RaceManager from '@/components/RaceManager';
+import AirportSelect from '@/components/AirportSelect';
 
 const CATEGORY_ORDER: RaceCategory[] = [
   'men_elite',
@@ -768,10 +769,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                           </td>
                           <td className="px-4 py-3 text-sm text-slate-600">
                             {editing ? (
-                              <input type="text" required disabled={busy} value={d.departure_airport} placeholder="Airport"
-                                onChange={(e) => setFlightEditDraft((f) => ({ ...f, departure_airport: e.target.value }))}
+                              <AirportSelect value={d.departure_airport} disabled={busy}
+                                onChange={(value) => setFlightEditDraft((f) => ({ ...f, departure_airport: value }))}
                                 className="w-32 rounded-lg border border-primary-300 px-2 py-1 text-sm focus:border-primary-500 focus:outline-none"
-                                aria-label="Departure airport" />
+                                ariaLabel="Departure airport" />
                             ) : flight.departure_airport}
                           </td>
                           <td className="px-4 py-3 text-sm text-slate-600">
@@ -784,10 +785,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                           </td>
                           <td className="px-4 py-3 text-sm text-slate-600">
                             {editing ? (
-                              <input type="text" required disabled={busy} value={d.arrival_airport} placeholder="Airport"
-                                onChange={(e) => setFlightEditDraft((f) => ({ ...f, arrival_airport: e.target.value }))}
+                              <AirportSelect value={d.arrival_airport} disabled={busy}
+                                onChange={(value) => setFlightEditDraft((f) => ({ ...f, arrival_airport: value }))}
                                 className="w-32 rounded-lg border border-primary-300 px-2 py-1 text-sm focus:border-primary-500 focus:outline-none"
-                                aria-label="Arrival airport" />
+                                ariaLabel="Arrival airport" />
                             ) : flight.arrival_airport}
                           </td>
                           <td className="px-4 py-3 text-right text-sm whitespace-nowrap">
@@ -851,9 +852,12 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
               </div>
               <div>
                 <label htmlFor="flight-dep-airport" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Departure airport</label>
-                <input id="flight-dep-airport" type="text" required placeholder="e.g. Brisbane (BNE)" value={flightDraft.departure_airport}
-                  onChange={(e) => setFlightDraft((f) => ({ ...f, departure_airport: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+                <div className="mt-1">
+                  <AirportSelect id="flight-dep-airport" required value={flightDraft.departure_airport}
+                    onChange={(value) => setFlightDraft((f) => ({ ...f, departure_airport: value }))}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                    ariaLabel="Departure airport" />
+                </div>
               </div>
               <div>
                 <label htmlFor="flight-arr-time" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Arrival time</label>
@@ -863,9 +867,12 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
               </div>
               <div>
                 <label htmlFor="flight-arr-airport" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Arrival airport</label>
-                <input id="flight-arr-airport" type="text" required placeholder="e.g. Melbourne (MEL)" value={flightDraft.arrival_airport}
-                  onChange={(e) => setFlightDraft((f) => ({ ...f, arrival_airport: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+                <div className="mt-1">
+                  <AirportSelect id="flight-arr-airport" required value={flightDraft.arrival_airport}
+                    onChange={(value) => setFlightDraft((f) => ({ ...f, arrival_airport: value }))}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                    ariaLabel="Arrival airport" />
+                </div>
               </div>
             </div>
             <button
