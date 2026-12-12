@@ -23,11 +23,11 @@
 
 - Stack: Vite + React, Supabase backend (auth, DB, edge functions); existing `admin_users` table / `claim_admin` pattern retained.
 - Auth model: sign-in required for the entire app; DB reads locked down via RLS so signed-out visitors get no data (verified server-side).
-- **Sign-in is now passwordless (email OTP)**: user enters email, Supabase `signInWithOtp` sends a 6-digit code, fresh per sign-in. No passwords to manage or forget.
+- Sign-in is passwordless (email OTP) app-wide: user enters email, Supabase `signInWithOtp` sends a 6-digit code, fresh per sign-in.
+- Admin account (sam@cyclingdevelopment.org.au) converted to OTP-only: old password replaced with a discarded random value, so email codes are the only sign-in method for it.
 - Self-signup closed. Accounts created only by admins via Users tab — email only, no starting password.
 - User creation/deletion handled by a server-side edge function (registered in config) so account management is safe from the client.
 - OTP codes only sent to email addresses an admin has registered — unlisted addresses can't get in.
-- Pre-existing password accounts (e.g. the admin's own account) continue to work; conversion to OTP optional.
 - Known constraint: Supabase's built-in mailer has hourly send limits; a custom email sender is the remedy if many users sign in simultaneously (e.g. race day).
 - Old standalone AdminLogin component removed; single sign-in flow gates the app.
 - Elevation column in schedule; units metres, optional per category. Start time optional per category (nullable column, relaxed admin validation, dash when absent).
@@ -39,11 +39,10 @@
 
 ## Open questions & assumptions
 
-- Whether the admin's own password account should be converted to email-code sign-in — awaiting user decision.
 - Whether Supabase mailer rate limits are acceptable, or a custom email sender is needed for high-volume sign-ins.
 - Whether elevation should be editable via UI form or only at DB layer; whether it's needed at race-level summary too.
 - Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
 - Whether the either/or distance vs time+laps rule should be validated in the admin editor.
 - Duplicate-category rows distinguishable only by race date — offered to add a label field (e.g. "Day 2"), pending user decision.
 - Offered to seed sample flight data for an upcoming race — pending user decision.
-- Password reset/expiry no longer relevant for OTP users, but legacy password accounts' reset flow is undefined.
+- Legacy password accounts no longer exist as a class; account recovery relies on admin-managed access if a user loses their mailbox.
