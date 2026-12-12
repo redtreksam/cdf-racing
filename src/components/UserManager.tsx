@@ -2,6 +2,29 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Trash2, UserRound, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
+export const MANAGE_USERS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`;
+
+async function callManageUsers(token: string, body: Record<string, unknown>) {
+  const response = await fetch(MANAGE_USERS_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  const json = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(json?.error ?? 'Request failed.');
+  }
+  return json;
+}
+
+async function getAccessToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 type ManagedUser = {
   id: string;
   email: string;
@@ -20,39 +43,29 @@ export default function UserManager({ currentUserId }: Props) {
   const [busy, setBusy] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
+    const token = await getAccessToken();
     if (!token) {
       setError('Your session expired. Sign in again.');
       setLoading(false);
       return;
     }
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ action: 'list' }),
-    });
-    const body = await response.json().catch(() => null);
-    if (!response.ok) {
-      setError(body?.error ?? 'Could not load users.');
+    try {
+      const body = await callManageUsers(token, { action: 'list' });
+      if (!body || !Array.isArray(body.users)) {
+        setError('Unexpected response loading users.');
+      } else {
+        setUsers(body.users as ManagedUser[]);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load users.');
+    } finally {
       setLoading(false);
-      return;
     }
-    if (!body || !Array.isArray(body.users)) {
-      setError('Unexpected response loading users.');
-      setLoading(false);
-      return;
-    }
-    setUsers(body.users as ManagedUser[]);
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -63,59 +76,42 @@ export default function UserManager({ currentUserId }: Props) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
+    const token = await getAccessToken();
     if (!token) {
       setError('Your session expired. Sign in again.');
       setBusy(false);
       return;
     }
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ action: 'create', email, password }),
-    });
-    const body = await response.json().catch(() => null);
-    setBusy(false);
-    if (!response.ok) {
-      setError(body?.error ?? 'Could not create the account.');
-      return;
+    try {
+      await callManageUsers(token, { action: 'create', email });
+      setEmail('');
+      setShowAdd(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the account.');
+    } finally {
+      setBusy(false);
     }
-    setEmail('');
-    setPassword('');
-    setShowAdd(false);
-    load();
   };
 
   const removeUser = async (user: ManagedUser) => {
     if (!window.confirm(`Remove ${user.email}'s access? They will no longer be able to sign in.`)) return;
     setBusy(true);
     setError(null);
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData.session?.access_token;
+    const token = await getAccessToken();
     if (!token) {
       setError('Your session expired. Sign in again.');
       setBusy(false);
       return;
     }
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ action: 'delete', userId: user.id }),
-    });
-    const body = await response.json().catch(() => null);
-    setBusy(false);
-    if (!response.ok) {
-      setError(body?.error ?? 'Could not remove the account.');
-      return;
+    try {
+      await callManageUsers(token, { action: 'delete', userId: user.id });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove the account.');
+    } finally {
+      setBusy(false);
     }
-    load();
   };
 
   return (
@@ -153,6 +149,9 @@ export default function UserManager({ currentUserId }: Props) {
           className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
         >
           <h3 className="font-display text-base font-bold text-slate-900">Add a user</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            They'll sign in using a code emailed to this address — no password needed.
+          </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="user-email" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -165,21 +164,6 @@ export default function UserManager({ currentUserId }: Props) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="rider@example.com"
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="user-password" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Starting password
-              </label>
-              <input
-                id="user-password"
-                type="text"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
               />
             </div>

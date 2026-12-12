@@ -9,7 +9,6 @@ const corsHeaders = {
 type Payload = {
   action: 'list' | 'create' | 'delete';
   email?: string;
-  password?: string;
   userId?: string;
 };
 
@@ -79,16 +78,12 @@ Deno.serve(async (req) => {
 
       case 'create': {
         const email = (payload.email ?? '').trim().toLowerCase();
-        const password = payload.password ?? '';
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           return json({ error: 'Enter a valid email address.' }, 400);
         }
-        if (password.length < 6) {
-          return json({ error: 'Password must be at least 6 characters.' }, 400);
-        }
+        // Created without a password: the user signs in with an email code.
         const { data, error } = await admin.auth.admin.createUser({
           email,
-          password,
           email_confirm: true,
         });
         if (error) return json({ error: error.message }, 400);
