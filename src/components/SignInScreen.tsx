@@ -62,7 +62,7 @@ export default function SignInScreen({ onSuccess }: Props) {
         {step === 'email' ? (
           <>
             <p className="mt-1 text-sm text-slate-500">
-              Enter your email and we'll send you a sign-in code.
+              Enter your email and we'll send you a sign-in link.
             </p>
             <form onSubmit={sendCode} className="mt-6 space-y-4">
               <div>
@@ -93,7 +93,7 @@ export default function SignInScreen({ onSuccess }: Props) {
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                Send sign-in code
+                Send sign-in link
               </button>
             </form>
           </>
