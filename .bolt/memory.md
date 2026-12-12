@@ -12,7 +12,7 @@
 ## Visual design & UX direction
 
 - Schedule data rendered in tables with per-category columns; race detail views use tabs (e.g. a "Staff Flights" tab).
-- Missing numeric values display as a dash (`–`) rather than blank or zero.
+- Missing values display as a dash (`–`) rather than blank or zero — now consistently for distance, elevation, and start time.
 - Distance formatting: at most one decimal place (269 km, 28.8 km) via a shared helper used consistently (race cards, race header/summary boxes, category schedule table).
 - Duration + laps format: e.g. "60 min + 1 lap".
 - Flights list sorted by date then departure time; friendly empty-state message when no flights exist.
@@ -21,6 +21,7 @@
 ## Decisions, constraints & rationale
 
 - Elevation column in schedule; units metres, optional per category.
+- Start time is optional per category: DB column made nullable, admin form validation relaxed, public schedule table shows dash when absent. Existing values preserved.
 - Database-first workflow: schema changes applied before UI work; local DB changes confirmed against live database.
 - Criterium categories: distance OR (time + laps), never both; time+laps fields only appear for criterium discipline in admin editor.
 - Race flights feature (complete & verified): `race_flights` table (date, flight number, departure/arrival time and airport) linked per race. Signed-in admins can add/edit/remove flights; all users can view. Public tab on race detail + admin panel section with per-race table, full CRUD, and required-field validation.
