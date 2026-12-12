@@ -50,7 +50,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '' });
   const [ownEditingId, setOwnEditingId] = useState<string | null>(null);
-  const [ownForm, setOwnForm] = useState({ contact_number: '', email: '' });
+  const [ownForm, setOwnForm] = useState({ contact_number: '', email: '', ac_licence_number: '' });
 
   const normalizedUserEmail = userEmail?.trim().toLowerCase() ?? null;
   const isOwnRecord = (member: TeamMember) =>
@@ -184,13 +184,17 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
 
   function startOwnEdit(member: TeamMember) {
     setOwnEditingId(member.id);
-    setOwnForm({ contact_number: member.contact_number, email: member.email });
+    setOwnForm({
+      contact_number: member.contact_number,
+      email: member.email,
+      ac_licence_number: member.ac_licence_number ?? '',
+    });
     setActionError(null);
   }
 
   function cancelOwnEdit() {
     setOwnEditingId(null);
-    setOwnForm({ contact_number: '', email: '' });
+    setOwnForm({ contact_number: '', email: '', ac_licence_number: '' });
   }
 
   async function saveOwnDetails(member: TeamMember) {
@@ -204,6 +208,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
       const { error } = await supabase.rpc('update_own_contact_details', {
         p_contact_number: ownForm.contact_number.trim(),
         p_email: ownForm.email.trim(),
+        p_ac_licence_number: ownForm.ac_licence_number.trim(),
       });
       if (error) throw error;
       cancelOwnEdit();
@@ -622,12 +627,12 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                             </label>
                           </td>
                           <td className="px-5 py-4 text-sm text-slate-600">
-                            {isEditing ? (
+                            {isEditing || ownEditingId === member.id ? (
                               <input
                                 type="text"
-                                value={editForm.ac_licence_number}
+                                value={isEditing ? editForm.ac_licence_number : ownForm.ac_licence_number}
                                 disabled={submitting}
-                                onChange={(e) => setEditForm((f) => ({ ...f, ac_licence_number: e.target.value }))}
+                                onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, ac_licence_number: e.target.value })) : setOwnForm((f) => ({ ...f, ac_licence_number: e.target.value })))}
                                 className={inputClass}
                                 aria-label={`AC licence number for ${member.first_name} ${member.surname}`}
                               />
