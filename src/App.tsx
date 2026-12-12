@@ -120,6 +120,28 @@ export default function App() {
     };
   }, [session, loadAll]);
 
+  // Team/staff components dispatch these events after their own edits; the
+  // listeners reload the shared data so every tab stays in sync.
+  useEffect(() => {
+    if (!session) return;
+    const onTeamChanged = () => {
+      refreshTeamMembers()
+        .then((data) => setTeamMembers(data))
+        .catch(() => {});
+    };
+    const onStaffChanged = () => {
+      refreshStaffMembers()
+        .then((data) => setStaffMembers(data))
+        .catch(() => {});
+    };
+    window.addEventListener('team-members-changed', onTeamChanged);
+    window.addEventListener('staff-members-changed', onStaffChanged);
+    return () => {
+      window.removeEventListener('team-members-changed', onTeamChanged);
+      window.removeEventListener('staff-members-changed', onStaffChanged);
+    };
+  }, [session, refreshTeamMembers, refreshStaffMembers]);
+
   const visibleRaces = useMemo(() => {
     let list = races;
     if (filter === 'upcoming') list = list.filter((r) => !isPast(r.date, r.end_date));
