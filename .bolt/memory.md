@@ -2,8 +2,8 @@
 
 ## Product intent & audience
 
-- Race management/tracking app displaying race details with category schedules.
-- Each race category has measurable attributes: either distance (km) or duration + laps, shown in a schedule table.
+- Cycling team app showing race schedules, dates, course maps, accommodation details, and links to relevant documents.
+- Races have categories; each category row shows either distance (km) or duration + laps (criterium discipline).
 
 ## Brand personality & voice
 
@@ -11,27 +11,26 @@
 
 ## Visual design & UX direction
 
-- Schedule data rendered in tables with per-category columns.
+- Schedule data rendered in tables with per-category columns; race detail views use tabs (e.g. a "Staff Flights" tab).
 - Missing numeric values display as a dash (`–`) rather than blank or zero.
-- Distance values display with at most one decimal place; whole numbers stay clean (269 km, not 269.0 km), decimals show one place (28.8 km).
-- Shared formatting helper used consistently across all distance display locations (race cards, race window header/summary boxes, category schedule table).
-- Duration + laps display format: e.g. "60 min + 1 lap".
-- Tailwind CSS for styling; Lucide React for icons.
-- Import modules via `@/` path alias (maps to `src/`), not deep relative paths.
+- Distance formatting: at most one decimal place (269 km, 28.8 km) via a shared helper used consistently (race cards, race header/summary boxes, category schedule table).
+- Duration + laps format: e.g. "60 min + 1 lap".
+- Flights list sorted by date then departure time; friendly empty-state message when no flights exist.
+- Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
 
-- Elevation column added to race details schedule; units are metres (m), optional per category.
-- Database-first workflow: schema column added before UI display.
-- Criterium categories use a distance OR (time + laps) model — a row has either distance or time+laps, not both; time+laps fields only appear for criterium discipline in the admin editor.
-- Distance decimal support: database already decimal-capable, so no schema change was needed; only display formatting changed via a shared helper.
+- Elevation column in schedule; units metres, optional per category.
+- Database-first workflow: schema changes applied before UI work; local DB changes confirmed against live database.
+- Criterium categories: distance OR (time + laps), never both; time+laps fields only appear for criterium discipline in admin editor.
+- Race flights feature (complete & verified): `race_flights` table (date, flight number, departure/arrival time and airport) linked per race. Signed-in admins can add/edit/remove flights; all users can view. Public tab on race detail + admin panel section with per-race table, full CRUD, and required-field validation.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
 
 - Database type/schema location not yet confirmed.
-- Whether elevation should be editable via a UI form or only managed at the DB layer.
-- Whether elevation is per-category only or also needed at race-level summary.
-- Unit consistency: assuming metres is the sole unit for elevation (no ft conversion); distance assumed km.
-- Australian Criterium Championships currently has time+laps left NULL in data — awaiting user-provided minutes/laps per category (offer to fill values directly pending).
-- Whether the either/or distance vs time+laps rule should be enforced/validated in the admin editor.
+- Whether elevation should be editable via UI form or only at DB layer; whether it's needed at race-level summary too.
+- Units: metres only for elevation (no ft conversion); distance in km.
+- Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
+- Whether the either/or distance vs time+laps rule should be validated in the admin editor.
+- Offered to seed sample flight data for an upcoming race — pending user decision.
