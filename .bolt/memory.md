@@ -20,7 +20,8 @@
 - Admin panel layout: Races management table at the top, category schedule editor below under a "Category schedule" heading.
 - Race form fields: name, discipline, start/end date (end optional), status, location, description, total distance, total elevation, course map link, and map embed URL (Google Maps "Embed a map" share link → interactive map on race page).
 - Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents) and riders (licence files cleaned from storage).
-- Team List admin UX: "Add rider" button opens a form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit button turns name, licence number, phone, email into editable fields with Save/Cancel; age category/gender/PSL dropdowns keep working as before. Non-admins see the same read-only list.
+- Team List admin UX: "Add rider" button opens a form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit button turns contact fields editable with Save/Cancel. Non-admins see read-only lists.
+- Staff tab admin UX (complete): "Add staff" form (name, role, phone, email); per-row Edit button turns name, role, phone, email into editable fields with Save/Cancel; delete requires confirmation. Non-admins see read-only list.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -37,8 +38,8 @@
 - Race flights feature (complete): `race_flights` table linked per race; admin CRUD with required-field validation; public tab on race detail.
 - Race deletion cascades to child rows (schedule, flights, accommodation, documents) — verified safe.
 - Known disciplines in DB: Road Race, Stage Race, Criterium, Time Trial (one blank). Admin race form offers these plus Gravel and Cyclocross.
-- Admin UI coverage: races management ✓, category schedule CRUD ✓, staff flights CRUD ✓, staff add/remove ✓ (no detail editing), team members full management ✓ (add/remove riders, inline edit of contact details, age category, gender, PSL, licence files).
-- Admin expansion: races (done) → team members (done) → staff detail editing (remaining piece; Staff tab currently only add/remove). All writes flow through existing admin-only DB rules; no schema changes needed.
+- Admin UI coverage: races management ✓, category schedule CRUD ✓, staff flights CRUD ✓, team members full management ✓, staff full management ✓ (add, remove with confirmation, inline edit of name/role/phone/email). All writes flow through existing admin-only DB rules; no schema changes needed.
+- Admin expansion complete: races → team members → staff management (all done). No schema changes were needed for staff editing.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
