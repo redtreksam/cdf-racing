@@ -9,6 +9,7 @@ import {
 } from '@/lib/supabase';
 import { formatDate } from '@/lib/date';
 import { formatDistance, formatTimeLaps } from '@/lib/format';
+import RaceManager from '@/components/RaceManager';
 
 const CATEGORY_ORDER: RaceCategory[] = [
   'men_elite',
@@ -345,10 +346,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Manage race details
+            Admin
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Add or update the category schedule for each race. Distances accept decimals (e.g. 28.8).
+            Manage races and the category schedule for each one. Distances accept decimals (e.g. 28.8).
           </p>
         </div>
         <button
@@ -360,7 +361,17 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
         </button>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-6">
+        <RaceManager races={races} onChanged={onChanged} />
+      </div>
+
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          Category schedule
+        </h2>
+      </div>
+
+      <div className="mt-4">
         <label htmlFor="admin-race" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           Race
         </label>
