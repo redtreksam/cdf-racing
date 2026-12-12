@@ -532,7 +532,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence no.</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Contact number</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
-                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Attachments</th>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">PSL</th>
                       {(isAdmin || members.some(isOwnRecord)) && (
                         <th className="sticky right-0 bg-slate-50 px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400 shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.15)]">Actions</th>
@@ -701,7 +701,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                                     : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
                                 }`}>
                                   <Upload className="h-3.5 w-3.5" />
-                                  {licences.length === 0 ? 'Upload file' : 'Add another'}
+                                  {licences.length === 0 ? 'Upload AC Licence' : 'Add another'}
                                   <input
                                     type="file"
                                     accept={ACCEPTED_LICENCE_TYPES.join(',')}
