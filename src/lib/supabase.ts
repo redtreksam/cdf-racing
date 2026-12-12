@@ -1,3 +1,5 @@
+import { BookOpen, FileText, ShieldCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
@@ -148,6 +150,29 @@ export type StaffMember = {
   uci_licence_number: string | null;
   created_at: string;
   staff_member_licences?: StaffMemberLicence[];
+};
+
+export type TeamDocumentCategory = 'general' | 'policy' | 'guide';
+
+export type TeamDocument = {
+  id: string;
+  title: string;
+  category: TeamDocumentCategory;
+  storage_path: string;
+  file_name: string;
+  uploaded_by: string | null;
+  created_at: string;
+};
+
+export const TEAM_DOCUMENTS_BUCKET = 'team-documents';
+export const MAX_TEAM_DOCUMENT_SIZE_MB = 25;
+export const TEAM_DOCUMENT_CATEGORY_META: Record<
+  TeamDocumentCategory,
+  { label: string; icon: LucideIcon; color: string }
+> = {
+  general: { label: 'General', icon: FileText, color: 'text-slate-500 bg-slate-100' },
+  policy: { label: 'Policy', icon: ShieldCheck, color: 'text-primary-600 bg-primary-50' },
+  guide: { label: 'Guide', icon: BookOpen, color: 'text-accent-600 bg-accent-50' },
 };
 
 export type RaceWithDetails = Race & {

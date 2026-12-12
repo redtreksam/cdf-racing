@@ -7,6 +7,7 @@ import Hero from '@/components/Hero';
 import RaceCard from '@/components/RaceCard';
 import RaceDetail from '@/components/RaceDetail';
 import StaffList from '@/components/StaffList';
+import TeamDocuments from '@/components/TeamDocuments';
 import TeamList from '@/components/TeamList';
 import SignInScreen from '@/components/SignInScreen';
 import UserManager from '@/components/UserManager';
@@ -281,6 +282,8 @@ export default function App() {
           <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} userEmail={session.email} />
         ) : activeTab === 'staff' ? (
           <StaffList members={staffMembers} loading={loading} isAdmin={isAdmin} userEmail={session.email} />
+        ) : activeTab === 'documents' ? (
+          <TeamDocuments isAdmin={isAdmin} userEmail={session.email} />
         ) : (
           <>
             {/* Toolbar */}
