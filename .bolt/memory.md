@@ -20,7 +20,7 @@
 - Race form fields: name, discipline, start/end date, status, location, description, total distance/elevation, course map link, Google Maps embed URL (interactive map on race page).
 - Delete actions use confirmations, especially for cascading deletes (races → schedule/flights/accommodation/documents/team selections; riders → licence files, team spots).
 - Teams tab on race detail: side-by-side Men's Team / Women's Team sections, 8 spots + 2 reserves each; admins pick riders from Team List dropdown (alphabetical by surname) or "— Empty —" to clear; non-admins read-only. A rider occupies one spot per race — selecting them elsewhere clears their old spot. Running count shown ("5/8 riders · 1/2 reserves"); instant save with spinner, selections retained on save failure.
-- Team List: "Add rider" form (first name, surname, age category, gender, contact, email, optional AC licence number); per-row Edit with Save/Cancel. Staff tab similar. Non-admins read-only, except self-service edits; riders see "Edit my details" on their own row (matched by sign-in email).
+- Team List: "Add rider" form (first name, surname, age category, gender, contact, email, optional AC licence number, optional UCI licence number); per-row Edit with Save/Cancel. Table shows a "UCI Licence no." column beside the AC licence column; both searchable. Staff tab similar. Non-admins read-only, except self-service edits; riders see "Edit my details" on their own row (matched by sign-in email).
 - Admin PSL toggle per rider; riders cannot change PSL.
 - Category schedule editor: full-row edit (category dropdown, race date, start time, distance, time + laps, elevation); re-sorts on save; validation — date required, distance vs time+laps rules.
 - Flight forms: shared airport dropdown components (fixed list: ADL, BNE, CBR, LSN, MEL, PER, SYD) plus "Other…" free-text option; existing values outside the list open into the free-text box.
@@ -31,7 +31,8 @@
 
 - Stack: Vite + React, Supabase backend (auth, DB, edge functions); existing `admin_users` table / `claim_admin` pattern retained.
 - Auth: sign-in required app-wide; RLS locks all reads. Passwordless email OTP (6-digit code). Admin account is OTP-only. Self-signup closed; accounts created by admins via Users tab; user create/delete via edge function.
-- Rider self-service: riders update only their own phone, email, AC licence number via secure server-side function (identity matched by sign-in email); cannot touch name, age category, gender, PSL, or others' records.
+- Rider self-service: riders update only their own phone, email, AC licence number, and UCI licence number via secure server-side function (identity matched by sign-in email); cannot touch name, age category, gender, PSL, or others' records.
+- UCI licence number: `uci_licence_number` column on riders, mirroring the AC licence pattern — included in admin Edit row, "Add rider" form, and self-service edit path.
 - Rider licence uploads: storage bucket signed-in read, uploads restricted to rider's own folder, deletion admin-only.
 - Email delivery: Supabase default Magic Link template sends a link instead of the code; fix is dashboard-side (`{{ .Token }}`). Agreed path: claim DB → verify domain in Resend → API key → custom SMTP (smtp.resend.com, port 465). Built-in mailer limits (2 emails/hour, owner-only delivery until DB claimed).
 - Database-first workflow: schema changes applied before UI work.
@@ -54,3 +55,4 @@
 - Airport list is fixed in the dropdown component; new airports require code edits unless moved to a lookup table.
 - Team sizes fixed at 8 + 2 reserves; no age-category or PSL-based filtering on team selection dropdowns yet.
 - Stage details (e.g. per-stage course maps, accommodation, documents) currently race-level only — no per-stage assets yet.
+- Whether UCI licence numbers need to surface elsewhere (e.g. race entries, documents) — not yet requested.
