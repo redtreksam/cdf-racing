@@ -389,7 +389,14 @@ export default function App() {
         </div>
       </footer>
 
-      {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <RaceDetail
+          race={selected}
+          members={teamMembers}
+          isAdmin={isAdmin}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

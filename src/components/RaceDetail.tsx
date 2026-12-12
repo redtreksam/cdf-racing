@@ -17,8 +17,10 @@ import {
   Table2,
   Clock3,
   Plane,
+  UsersRound,
 } from 'lucide-react';
-import type { RaceCategory, RaceFlight, RaceWithDetails } from '@/lib/supabase';
+import type { RaceCategory, RaceFlight, RaceWithDetails, TeamMember } from '@/lib/supabase';
+import RaceTeams from '@/components/RaceTeams';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
 import { formatDateRange, formatDate, daysUntil, isPast } from '@/lib/date';
@@ -27,9 +29,11 @@ import { formatDistance, formatTimeLaps } from '@/lib/format';
 type Props = {
   race: RaceWithDetails;
   onClose: () => void;
+  members: TeamMember[];
+  isAdmin: boolean;
 };
 
-type Tab = 'overview' | 'race-details' | 'flights' | 'course' | 'accommodation' | 'documents';
+type Tab = 'overview' | 'race-details' | 'teams' | 'flights' | 'course' | 'accommodation' | 'documents';
 
 const categoryLabels: Record<RaceCategory, string> = {
   men_elite: "Men's Elite",
@@ -41,7 +45,7 @@ const categoryLabels: Record<RaceCategory, string> = {
   women_elite_u23: "Women's Elite & U23"
 };
 
-export default function RaceDetail({ race, onClose }: Props) {
+export default function RaceDetail({ race, onClose, members, isAdmin }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
   const Icon = getDisciplineIcon(race.discipline);
   const disciplineColor = getDisciplineColor(race.discipline);
@@ -63,6 +67,7 @@ export default function RaceDetail({ race, onClose }: Props) {
   const tabs: { id: Tab; label: string; icon: typeof MapIcon; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: FileText },
     { id: 'race-details', label: 'Race Details', icon: Table2, badge: race.race_details.length },
+    { id: 'teams', label: 'Teams', icon: UsersRound, badge: 0 },
     { id: 'flights', label: 'Staff Flights', icon: Plane, badge: race.race_flights.length },
     { id: 'course', label: 'Course Map', icon: MapIcon },
     { id: 'accommodation', label: 'Accommodation', icon: Home, badge: race.accommodations.length },
@@ -173,6 +178,7 @@ export default function RaceDetail({ race, onClose }: Props) {
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 scrollbar-thin">
           {tab === 'overview' && <OverviewTab race={race} />}
           {tab === 'race-details' && <RaceDetailsTab race={race} />}
+          {tab === 'teams' && <RaceTeams raceId={race.id} members={members} isAdmin={isAdmin} />}
           {tab === 'flights' && <FlightsTab race={race} />}
           {tab === 'course' && <CourseTab race={race} />}
           {tab === 'accommodation' && <AccommodationTab race={race} />}

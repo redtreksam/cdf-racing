@@ -116,6 +116,18 @@ export const ACCEPTED_LICENCE_TYPES = [
 export const AGE_CATEGORIES = ['U19', 'U23', 'Elite'] as const;
 export type AgeCategory = (typeof AGE_CATEGORIES)[number];
 
+export type RaceTeamSide = 'men' | 'women';
+
+export type RaceTeamSelection = {
+  id: string;
+  race_id: string;
+  team_side: RaceTeamSide;
+  team_member_id: string;
+  slot_number: number;
+  is_reserve: boolean;
+  created_at: string;
+};
+
 export type StaffMember = {
   id: string;
   name: string;
