@@ -60,7 +60,7 @@ export type RaceCategoryDetail = {
   race_id: string;
   category: RaceCategory;
   race_date: string;
-  start_time: string;
+  start_time: string | null;
   distance_km: number | null;
   elevation_m: number | null;
   time_minutes: number | null;

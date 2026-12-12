@@ -152,8 +152,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     const elevation = draft.elevation_m.trim();
     const timeMinutes = draft.time_minutes.trim();
     const laps = draft.laps.trim();
-    if (!draft.race_date || !draft.start_time) {
-      setError('Pick a race date and start time.');
+    if (!draft.race_date) {
+      setError('Pick a race date.');
       return;
     }
     const validationError = validateValues(distance, elevation, timeMinutes, laps);
@@ -167,7 +167,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       race_id: selectedRace.id,
       category: draft.category,
       race_date: draft.race_date,
-      start_time: `${draft.start_time}:00`,
+      start_time: draft.start_time ? `${draft.start_time}:00` : null,
       distance_km: distance ? Number(distance) : null,
       elevation_m: elevation ? Number(elevation) : null,
       time_minutes: timeMinutes ? Number(timeMinutes) : null,
@@ -409,7 +409,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
                       {categoryLabels[detail.category]}
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-600">{formatDate(detail.race_date)}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{detail.start_time.slice(0, 5)}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600">
+                      {detail.start_time ? detail.start_time.slice(0, 5) : '—'}
+                    </td>
                     <td className="px-4 py-3 text-sm font-semibold text-slate-700">
                       {editingId === detail.id ? (
                         <input
@@ -557,7 +559,6 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
               <input
                 id="add-time"
                 type="time"
-                required
                 value={draft.start_time}
                 onChange={(e) => setDraft((d) => ({ ...d, start_time: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"

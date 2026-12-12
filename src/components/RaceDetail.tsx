@@ -272,7 +272,7 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
                   <td className="px-4 py-4 text-sm text-slate-600">
                     <span className="inline-flex items-center gap-1.5">
                       <Clock3 className="h-4 w-4 text-primary-500" />
-                      {formatRaceTime(detail.start_time)}
+                      {detail.start_time ? formatRaceTime(detail.start_time) : '—'}
                     </span>
                   </td>
                   <td className="px-4 py-4 text-sm font-semibold text-slate-700">{formatDistance(detail.distance_km)}</td>
