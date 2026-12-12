@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Mail, Phone, Plus, Search, Trash2, UserCog, X } from 'lucide-react';
+import { AlertCircle, Mail, Pencil, Phone, Plus, Search, Trash2, UserCog, X } from 'lucide-react';
 import { supabase, type StaffMember } from '@/lib/supabase';
 
 type Props = {
@@ -8,21 +8,23 @@ type Props = {
   isAdmin: boolean;
 };
 
-type AddForm = {
+type StaffForm = {
   name: string;
   role: string;
   phone_number: string;
   email: string;
 };
 
-const EMPTY_FORM: AddForm = { name: '', role: '', phone_number: '', email: '' };
+const EMPTY_FORM: StaffForm = { name: '', role: '', phone_number: '', email: '' };
 
 export default function StaffList({ members, loading, isAdmin }: Props) {
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<AddForm>(EMPTY_FORM);
+  const [form, setForm] = useState<StaffForm>(EMPTY_FORM);
   const [actionError, setActionError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<StaffForm>(EMPTY_FORM);
 
   const refresh = useCallback(() => {
     window.dispatchEvent(new Event('staff-members-changed'));
@@ -43,6 +45,12 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
   useEffect(() => {
     setActionError(null);
   }, [showForm]);
+
+  const inputClass =
+    'w-full rounded-lg border border-primary-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100';
+  const formInputClass =
+    'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100';
+  const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400';
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -70,7 +78,52 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
     }
   }
 
+  function startEdit(member: StaffMember) {
+    setEditingId(member.id);
+    setEditForm({
+      name: member.name,
+      role: member.role,
+      phone_number: member.phone_number,
+      email: member.email,
+    });
+    setActionError(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditForm(EMPTY_FORM);
+  }
+
+  async function saveEdit(member: StaffMember) {
+    if (!editForm.name.trim() || !editForm.role.trim() || !editForm.phone_number.trim() || !editForm.email.trim()) {
+      setActionError('All fields are required.');
+      return;
+    }
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const { error } = await supabase
+        .from('staff_members')
+        .update({
+          name: editForm.name.trim(),
+          role: editForm.role.trim(),
+          phone_number: editForm.phone_number.trim(),
+          email: editForm.email.trim(),
+        })
+        .eq('id', member.id);
+      if (error) throw error;
+      cancelEdit();
+      refresh();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not save the staff details. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleDelete(member: StaffMember) {
+    if (!window.confirm(`Remove ${member.name} from the staff list?`)) return;
+    setSubmitting(true);
     setActionError(null);
     try {
       const { error } = await supabase.from('staff_members').delete().eq('id', member.id);
@@ -78,6 +131,8 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
       refresh();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Could not remove staff member. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -122,8 +177,15 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
         </div>
         {isAdmin && (
           <button
-            onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700"
+            onClick={() => {
+              setShowForm((v) => !v);
+              setActionError(null);
+            }}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors ${
+              showForm
+                ? 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                : 'bg-primary-600 text-white hover:bg-primary-700'
+            }`}
           >
             {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
             {showForm ? 'Cancel' : 'Add staff member'}
@@ -137,43 +199,43 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
           className="mt-4 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
         >
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Name</label>
+            <label className={labelClass}>Name</label>
             <input
               type="text"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               placeholder="Jane Smith"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className={formInputClass}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Role</label>
+            <label className={labelClass}>Role</label>
             <input
               type="text"
               value={form.role}
               onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
               placeholder="Head Coach"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className={formInputClass}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Phone number</label>
+            <label className={labelClass}>Phone number</label>
             <input
               type="tel"
               value={form.phone_number}
               onChange={(e) => setForm((f) => ({ ...f, phone_number: e.target.value }))}
               placeholder="+61 400 000 000"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className={formInputClass}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">Email</label>
+            <label className={labelClass}>Email</label>
             <input
               type="email"
               value={form.email}
               onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               placeholder="jane@cdf.org"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 transition-colors focus:border-primary-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-100"
+              className={formInputClass}
             />
           </div>
           <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-3">
@@ -182,6 +244,7 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
               disabled={submitting}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 disabled:opacity-50"
             >
+              <Plus className="h-4 w-4" />
               {submitting ? 'Saving…' : 'Save staff member'}
             </button>
             {actionError && (
@@ -208,7 +271,9 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
           </span>
           <h2 className="mt-4 font-display text-lg font-bold text-slate-800">No staff members yet</h2>
           <p className="mt-1 max-w-sm text-sm leading-relaxed text-slate-500">
-            Add coaching, management, and support staff to build the staff directory.
+            {isAdmin
+              ? 'Click "Add staff member" above to add the first staff member.'
+              : 'Add coaching, management, and support staff to build the staff directory.'}
           </p>
         </div>
       ) : filteredMembers.length === 0 ? (
@@ -220,7 +285,7 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
       ) : (
         <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left">
+            <table className="w-full min-w-[820px] text-left">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Name</th>
@@ -228,40 +293,121 @@ export default function StaffList({ members, loading, isAdmin }: Props) {
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Phone number</th>
                   <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
                   {isAdmin && (
-                    <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400"></th>
+                    <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
                   )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredMembers.map((member) => (
-                  <tr key={member.id} className="align-middle transition-colors hover:bg-primary-50/40">
-                    <td className="px-5 py-4 text-sm font-semibold text-slate-800">{member.name}</td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{member.role}</td>
-                    <td className="px-5 py-4 text-sm text-slate-600">
-                      <a className="inline-flex items-center gap-2 hover:text-primary-700" href={`tel:${member.phone_number}`}>
-                        <Phone className="h-4 w-4 text-primary-500" />
-                        {member.phone_number}
-                      </a>
-                    </td>
-                    <td className="px-5 py-4 text-sm text-slate-600">
-                      <a className="inline-flex items-center gap-2 hover:text-primary-700" href={`mailto:${member.email}`}>
-                        <Mail className="h-4 w-4 text-primary-500" />
-                        {member.email}
-                      </a>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      {isAdmin ? (
-                        <button
-                          onClick={() => handleDelete(member)}
-                          className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-error-100 hover:text-error-600"
-                          title={`Remove ${member.name}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                {filteredMembers.map((member) => {
+                  const isEditing = editingId === member.id;
+                  return (
+                    <tr key={member.id} className="align-middle transition-colors hover:bg-primary-50/40">
+                      <td className="px-5 py-4 text-sm font-semibold text-slate-800">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editForm.name}
+                            disabled={submitting}
+                            onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                            className={inputClass}
+                            aria-label={`Name for ${member.name}`}
+                          />
+                        ) : (
+                          member.name
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editForm.role}
+                            disabled={submitting}
+                            onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
+                            className={inputClass}
+                            aria-label={`Role for ${member.name}`}
+                          />
+                        ) : (
+                          member.role
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {isEditing ? (
+                          <input
+                            type="tel"
+                            value={editForm.phone_number}
+                            disabled={submitting}
+                            onChange={(e) => setEditForm((f) => ({ ...f, phone_number: e.target.value }))}
+                            className={inputClass}
+                            aria-label={`Phone number for ${member.name}`}
+                          />
+                        ) : (
+                          <a className="inline-flex items-center gap-2 hover:text-primary-700" href={`tel:${member.phone_number}`}>
+                            <Phone className="h-4 w-4 text-primary-500" />
+                            {member.phone_number}
+                          </a>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {isEditing ? (
+                          <input
+                            type="email"
+                            value={editForm.email}
+                            disabled={submitting}
+                            onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                            className={inputClass}
+                            aria-label={`Email for ${member.name}`}
+                          />
+                        ) : (
+                          <a className="inline-flex items-center gap-2 hover:text-primary-700" href={`mailto:${member.email}`}>
+                            <Mail className="h-4 w-4 text-primary-500" />
+                            {member.email}
+                          </a>
+                        )}
+                      </td>
+                      <td className="px-5 py-4 text-right text-sm whitespace-nowrap">
+                        {isAdmin ? (
+                          isEditing ? (
+                            <span className="inline-flex justify-end gap-2">
+                              <button
+                                onClick={() => saveEdit(member)}
+                                disabled={submitting}
+                                className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
+                              >
+                                Save
+                              </button>
+                              <button
+                                onClick={cancelEdit}
+                                disabled={submitting}
+                                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="inline-flex justify-end gap-2">
+                              <button
+                                onClick={() => startEdit(member)}
+                                disabled={submitting}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => handleDelete(member)}
+                                disabled={submitting}
+                                className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Remove
+                              </button>
+                            </span>
+                          )
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
