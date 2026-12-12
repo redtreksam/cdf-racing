@@ -186,7 +186,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     });
     setBusy(false);
     if (insertError) {
-      setError(insertError.message);
+      console.error('race_details insert failed', insertError);
+      setError('Could not add that schedule row. Please check the values and try again.');
       return;
     }
     // Keep category and date so consecutive rows for the same race (often the
@@ -239,7 +240,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       .eq('id', detail.id);
     setBusy(false);
     if (updateError) {
-      setError(updateError.message);
+      console.error('race_details update failed', updateError);
+      setError('Could not save that schedule row. Please check the values and try again.');
       return;
     }
     setEditingId(null);
@@ -255,7 +257,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       .eq('id', detail.id);
     setBusy(false);
     if (deleteError) {
-      setError(deleteError.message);
+      console.error('race_details delete failed', deleteError);
+      setError('Could not remove that schedule row. Please try again.');
       return;
     }
     onChanged();
@@ -292,7 +295,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     });
     setBusy(false);
     if (insertError) {
-      setError(insertError.message);
+      console.error('race_flights insert failed', insertError);
+      setError('Could not add that flight. Please check the values and try again.');
       return;
     }
     setFlightDraft(emptyFlightDraft);
@@ -333,7 +337,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       .eq('id', flight.id);
     setBusy(false);
     if (updateError) {
-      setError(updateError.message);
+      console.error('race_flights update failed', updateError);
+      setError('Could not save that flight. Please check the values and try again.');
       return;
     }
     setEditingFlightId(null);
@@ -349,7 +354,8 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       .eq('id', flight.id);
     setBusy(false);
     if (deleteError) {
-      setError(deleteError.message);
+      console.error('race_flights delete failed', deleteError);
+      setError('Could not remove that flight. Please try again.');
       return;
     }
     onChanged();

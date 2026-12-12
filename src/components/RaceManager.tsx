@@ -132,7 +132,8 @@ export default function RaceManager({ races, onChanged }: Props) {
       : await supabase.from('races').insert(payload);
     setBusy(false);
     if (dbError) {
-      setError(dbError.message);
+      console.error('race save failed', dbError);
+      setError('Could not save the race. Please check the details and try again.');
       return;
     }
     closeForm();
@@ -149,7 +150,8 @@ export default function RaceManager({ races, onChanged }: Props) {
     const { error: dbError } = await supabase.from('races').delete().eq('id', race.id);
     setBusy(false);
     if (dbError) {
-      setError(dbError.message);
+      console.error('race delete failed', dbError);
+      setError('Could not delete the race. Please try again.');
       return;
     }
     onChanged();

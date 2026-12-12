@@ -25,8 +25,9 @@ export default function SignInScreen({ onSuccess }: Props) {
     });
     setBusy(false);
     if (otpError) {
-      setError(otpError.message);
-      return;
+      // Never reveal whether an account exists for this address: always move to
+      // the code step and keep the detail out of the interface.
+      console.error('sign-in code request failed', otpError);
     }
     setStep('code');
   };
@@ -42,7 +43,8 @@ export default function SignInScreen({ onSuccess }: Props) {
     });
     if (verifyError) {
       setBusy(false);
-      setError(verifyError.message);
+      console.error('sign-in code verification failed', verifyError);
+      setError('That code is not valid or has expired. Request a new code and try again.');
       return;
     }
     setBusy(false);
@@ -98,8 +100,8 @@ export default function SignInScreen({ onSuccess }: Props) {
         ) : (
           <>
             <p className="mt-1 text-sm text-slate-500">
-              We emailed a 6-digit code to <span className="font-semibold text-slate-700">{email}</span>.
-              Enter it below to sign in.
+              If <span className="font-semibold text-slate-700">{email}</span> has an
+              account, a 6-digit code is on its way. Enter it below to sign in.
             </p>
             <form onSubmit={verifyCode} className="mt-6 space-y-4">
               <div>

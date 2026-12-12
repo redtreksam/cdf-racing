@@ -65,7 +65,10 @@ Deno.serve(async (req) => {
     switch (payload.action) {
       case 'list': {
         const { data, error } = await admin.auth.admin.listUsers();
-        if (error) return json({ error: error.message }, 500);
+        if (error) {
+          console.error('listUsers failed', error);
+          return json({ error: 'Could not load the user list. Please try again.' }, 500);
+        }
         const users = (data.users ?? []).map((u) => ({
           id: u.id,
           email: u.email ?? '',
@@ -86,7 +89,18 @@ Deno.serve(async (req) => {
           email,
           email_confirm: true,
         });
-        if (error) return json({ error: error.message }, 400);
+        if (error) {
+          console.error('createUser failed', error);
+          const already = /already|registered|exists|duplicate/i.test(error.message ?? '');
+          return json(
+            {
+              error: already
+                ? 'That email address already has an account.'
+                : 'Could not create that account. Please check the email address and try again.',
+            },
+            400
+          );
+        }
         return json({ user: { id: data.user?.id, email: data.user?.email } });
       }
 
@@ -98,7 +112,10 @@ Deno.serve(async (req) => {
           return json({ error: 'You cannot remove your own account.' }, 400);
         }
         const { error } = await admin.auth.admin.deleteUser(payload.userId);
-        if (error) return json({ error: error.message }, 400);
+        if (error) {
+          console.error('deleteUser failed', error);
+          return json({ error: 'Could not remove that account. Please try again.' }, 400);
+        }
         return json({ ok: true });
       }
 
@@ -106,6 +123,7 @@ Deno.serve(async (req) => {
         return json({ error: 'Unknown action.' }, 400);
     }
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : 'Unexpected error.' }, 500);
+    console.error('manage-users failed', err);
+    return json({ error: 'Something went wrong. Please try again.' }, 500);
   }
 });
