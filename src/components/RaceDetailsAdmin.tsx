@@ -92,9 +92,11 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
 
   const details = useMemo(() => {
     if (!selectedRace) return [];
-    return [...selectedRace.race_details].sort(
-      (a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)
-    );
+    return [...selectedRace.race_details].sort((a, b) => {
+      const cat = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
+      if (cat !== 0) return cat;
+      return a.race_date.localeCompare(b.race_date);
+    });
   }, [selectedRace]);
 
   const flights = useMemo(() => {
@@ -105,8 +107,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     );
   }, [selectedRace]);
 
-  const existingCategories = new Set(details.map((d) => d.category));
-  const availableCategories = CATEGORY_ORDER.filter((c) => !existingCategories.has(c));
+  const availableCategories = CATEGORY_ORDER;
 
   const isCriterium = selectedRace?.discipline === 'Criterium';
 
@@ -515,7 +516,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
         </div>
       </div>
 
-      {selectedRace && availableCategories.length > 0 && (
+      {selectedRace && (
         <form onSubmit={addDetail} className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
             <Plus className="h-4 w-4 text-primary-600" />

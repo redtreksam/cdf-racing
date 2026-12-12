@@ -237,7 +237,9 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
 
   const details = [...race.race_details].sort((a, b) => {
     const order: RaceCategory[] = ['men_elite', 'women_elite', 'men_u23', 'women_u23', 'women_elite_u23', 'men_u19', 'women_u19'];
-    return order.indexOf(a.category) - order.indexOf(b.category);
+    const cat = order.indexOf(a.category) - order.indexOf(b.category);
+    if (cat !== 0) return cat;
+    return a.race_date.localeCompare(b.race_date);
   });
 
   return (
