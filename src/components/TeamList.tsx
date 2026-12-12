@@ -48,7 +48,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
   const [addForm, setAddForm] = useState<MemberForm>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '' });
+  const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', gender: 'Male' as Gender });
   const [ownEditingId, setOwnEditingId] = useState<string | null>(null);
   const [ownForm, setOwnForm] = useState({ contact_number: '', email: '', ac_licence_number: '' });
 
@@ -119,13 +119,14 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
       contact_number: member.contact_number,
       email: member.email,
       ac_licence_number: member.ac_licence_number ?? '',
+      gender: member.gender,
     });
     setActionError(null);
   }
 
   function cancelEdit() {
     setEditingId(null);
-    setEditForm({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '' });
+    setEditForm({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', gender: 'Male' });
   }
 
   async function saveEdit(member: TeamMember) {
@@ -148,6 +149,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
           contact_number: editForm.contact_number.trim(),
           email: editForm.email.trim(),
           ac_licence_number: editForm.ac_licence_number.trim() || null,
+          gender: editForm.gender,
         })
         .eq('id', member.id);
       if (error) throw error;
@@ -286,20 +288,6 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
       refresh();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Could not update age category. Please try again.');
-    }
-  }
-
-  async function handleGenderChange(member: TeamMember, value: Gender) {
-    setActionError(null);
-    try {
-      const { error } = await supabase
-        .from('team_members')
-        .update({ gender: value })
-        .eq('id', member.id);
-      if (error) throw error;
-      refresh();
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Could not update gender. Please try again.');
     }
   }
 
@@ -607,13 +595,14 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                             </label>
                           </td>
                           <td className="px-5 py-4">
-                            <label>
-                              <span className="sr-only">Gender for {member.first_name} {member.surname}</span>
-                              {isAdmin ? (
+                            {isEditing ? (
+                              <label>
+                                <span className="sr-only">Gender for {member.first_name} {member.surname}</span>
                                 <select
-                                  value={member.gender}
-                                  onChange={(event) => handleGenderChange(member, event.target.value as Gender)}
-                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                                  value={editForm.gender}
+                                  disabled={submitting}
+                                  onChange={(event) => setEditForm((f) => ({ ...f, gender: event.target.value as Gender }))}
+                                  className={inputClass}
                                 >
                                   {GENDERS.map((g) => (
                                     <option key={g} value={g}>
@@ -621,10 +610,10 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                                     </option>
                                   ))}
                                 </select>
-                              ) : (
-                                <span className="text-sm text-slate-600">{member.gender}</span>
-                              )}
-                            </label>
+                              </label>
+                            ) : (
+                              <span className="text-sm text-slate-600">{member.gender}</span>
+                            )}
                           </td>
                           <td className="px-5 py-4 text-sm text-slate-600">
                             {isEditing || ownEditingId === member.id ? (
