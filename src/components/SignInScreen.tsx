@@ -6,49 +6,32 @@ type Props = {
   onSuccess: () => void;
 };
 
-type Step = 'email' | 'code';
+type Step = 'email' | 'sent';
 
 export default function SignInScreen({ onSuccess }: Props) {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sendCode = async (e: React.FormEvent) => {
+  // Requests a magic link. The emailed link carries the session tokens, so the
+  // client picks the session up automatically when the user clicks it
+  // (detectSessionInUrl) — no code entry required.
+  const sendLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error: otpError } = await supabase.auth.signInWithOtp({
+    const { error: linkError } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: { shouldCreateUser: false },
     });
     setBusy(false);
-    if (otpError) {
-      // Never reveal whether an account exists for this address: always move to
-      // the code step and keep the detail out of the interface.
-      console.error('sign-in code request failed', otpError);
+    if (linkError) {
+      console.error('sign-in link request failed', linkError);
     }
-    setStep('code');
-  };
-
-  const verifyCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: code.replace(/\s/g, ''),
-      type: 'email',
-    });
-    if (verifyError) {
-      setBusy(false);
-      console.error('sign-in code verification failed', verifyError);
-      setError('That code is not valid or has expired. Request a new code and try again.');
-      return;
-    }
-    setBusy(false);
-    onSuccess();
+    // Never reveal whether an account exists for this address: always show the
+    // "check your email" step and keep the detail out of the interface.
+    setStep('sent');
   };
 
   return (
@@ -64,7 +47,7 @@ export default function SignInScreen({ onSuccess }: Props) {
             <p className="mt-1 text-sm text-slate-500">
               Enter your email and we'll send you a sign-in link.
             </p>
-            <form onSubmit={sendCode} className="mt-6 space-y-4">
+            <form onSubmit={sendLink} className="mt-6 space-y-4">
               <div>
                 <label htmlFor="signin-email" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Email
@@ -101,46 +84,16 @@ export default function SignInScreen({ onSuccess }: Props) {
           <>
             <p className="mt-1 text-sm text-slate-500">
               If <span className="font-semibold text-slate-700">{email}</span> has an
-              account, a 6-digit code is on its way. Enter it below to sign in.
+              account, a sign-in link is on its way. Click the link in the email to
+              sign in — no code needed.
             </p>
-            <form onSubmit={verifyCode} className="mt-6 space-y-4">
-              <div>
-                <label htmlFor="signin-code" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Sign-in code
-                </label>
-                <input
-                  id="signin-code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-center font-display text-2xl font-bold tracking-[0.4em] text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
-                  placeholder="000000"
-                />
-              </div>
-
-              {error && (
-                <p className="rounded-xl border border-error-200 bg-error-50 px-3 py-2 text-sm font-medium text-error-700">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 disabled:opacity-50"
-              >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                Verify and sign in
-              </button>
-            </form>
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-500">
+              The link expires after a short time. Didn't get it? Check your spam
+              folder or send it again.
+            </p>
             <button
               onClick={() => {
                 setStep('email');
-                setCode('');
                 setError(null);
               }}
               className="mt-4 text-xs text-slate-300 transition-colors hover:text-slate-500"
