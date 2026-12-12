@@ -101,6 +101,7 @@ export type TeamMember = {
   age_category: AgeCategory;
   gender: Gender;
   ac_licence_number: string | null;
+  uci_licence_number: string | null;
   psl: boolean;
   created_at: string;
   team_member_licences?: TeamMemberLicence[];

@@ -26,6 +26,7 @@ type MemberForm = {
   contact_number: string;
   email: string;
   ac_licence_number: string;
+  uci_licence_number: string;
   age_category: AgeCategory;
   gender: Gender;
 };
@@ -36,6 +37,7 @@ const emptyForm: MemberForm = {
   contact_number: '',
   email: '',
   ac_licence_number: '',
+  uci_licence_number: '',
   age_category: 'Elite',
   gender: 'Male',
 };
@@ -48,9 +50,9 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
   const [addForm, setAddForm] = useState<MemberForm>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', gender: 'Male' as Gender });
+  const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', uci_licence_number: '', gender: 'Male' as Gender });
   const [ownEditingId, setOwnEditingId] = useState<string | null>(null);
-  const [ownForm, setOwnForm] = useState({ contact_number: '', email: '', ac_licence_number: '' });
+  const [ownForm, setOwnForm] = useState({ contact_number: '', email: '', ac_licence_number: '', uci_licence_number: '' });
 
   const normalizedUserEmail = userEmail?.trim().toLowerCase() ?? null;
   const isOwnRecord = (member: TeamMember) =>
@@ -71,7 +73,8 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
         fullName.includes(normalizedQuery) ||
         member.email.toLowerCase().includes(normalizedQuery) ||
         member.contact_number.toLowerCase().includes(normalizedQuery) ||
-        (member.ac_licence_number ?? '').toLowerCase().includes(normalizedQuery);
+        (member.ac_licence_number ?? '').toLowerCase().includes(normalizedQuery) ||
+        (member.uci_licence_number ?? '').toLowerCase().includes(normalizedQuery);
       return matchesCategory && matchesQuery;
     });
   }, [ageCategory, members, query]);
@@ -97,6 +100,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
         contact_number: addForm.contact_number.trim(),
         email: addForm.email.trim(),
         ac_licence_number: addForm.ac_licence_number.trim() || null,
+        uci_licence_number: addForm.uci_licence_number.trim() || null,
         age_category: addForm.age_category,
         gender: addForm.gender,
       });
@@ -119,6 +123,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
       contact_number: member.contact_number,
       email: member.email,
       ac_licence_number: member.ac_licence_number ?? '',
+      uci_licence_number: member.uci_licence_number ?? '',
       gender: member.gender,
     });
     setActionError(null);
@@ -126,7 +131,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
 
   function cancelEdit() {
     setEditingId(null);
-    setEditForm({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', gender: 'Male' });
+    setEditForm({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '', uci_licence_number: '', gender: 'Male' });
   }
 
   async function saveEdit(member: TeamMember) {
@@ -149,6 +154,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
           contact_number: editForm.contact_number.trim(),
           email: editForm.email.trim(),
           ac_licence_number: editForm.ac_licence_number.trim() || null,
+          uci_licence_number: editForm.uci_licence_number.trim() || null,
           gender: editForm.gender,
         })
         .eq('id', member.id);
@@ -190,13 +196,14 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
       contact_number: member.contact_number,
       email: member.email,
       ac_licence_number: member.ac_licence_number ?? '',
+      uci_licence_number: member.uci_licence_number ?? '',
     });
     setActionError(null);
   }
 
   function cancelOwnEdit() {
     setOwnEditingId(null);
-    setOwnForm({ contact_number: '', email: '', ac_licence_number: '' });
+    setOwnForm({ contact_number: '', email: '', ac_licence_number: '', uci_licence_number: '' });
   }
 
   async function saveOwnDetails(member: TeamMember) {
@@ -211,6 +218,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
         p_contact_number: ownForm.contact_number.trim(),
         p_email: ownForm.email.trim(),
         p_ac_licence_number: ownForm.ac_licence_number.trim(),
+        p_uci_licence_number: ownForm.uci_licence_number.trim(),
       });
       if (error) throw error;
       cancelOwnEdit();
@@ -450,6 +458,16 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
               className={formInputClass}
             />
           </div>
+          <div>
+            <label className={labelClass}>UCI Licence no. (optional)</label>
+            <input
+              type="text"
+              value={addForm.uci_licence_number}
+              onChange={(e) => setAddForm((f) => ({ ...f, uci_licence_number: e.target.value }))}
+              placeholder="e.g. 100 666 12345 001"
+              className={formInputClass}
+            />
+          </div>
           <div className="flex items-end">
             <button
               type="submit"
@@ -530,6 +548,7 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Age category</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Gender</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence no.</th>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">UCI Licence no.</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Contact number</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">AC Licence</th>
@@ -627,6 +646,22 @@ export default function TeamList({ members, loading, isAdmin, userEmail }: Props
                               />
                             ) : (
                               member.ac_licence_number ?? (
+                                <span className="text-slate-300">—</span>
+                              )
+                            )}
+                          </td>
+                          <td className="px-5 py-4 text-sm text-slate-600">
+                            {isEditing || ownEditingId === member.id ? (
+                              <input
+                                type="text"
+                                value={isEditing ? editForm.uci_licence_number : ownForm.uci_licence_number}
+                                disabled={submitting}
+                                onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, uci_licence_number: e.target.value })) : setOwnForm((f) => ({ ...f, uci_licence_number: e.target.value })))}
+                                className={inputClass}
+                                aria-label={`UCI licence number for ${member.first_name} ${member.surname}`}
+                              />
+                            ) : (
+                              member.uci_licence_number ?? (
                                 <span className="text-slate-300">—</span>
                               )
                             )}
