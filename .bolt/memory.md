@@ -16,11 +16,12 @@
 - Missing values display a dash (`–`); distance at most one decimal via shared helper; duration + laps e.g. "60 min + 1 lap".
 - Flights list sorted by date then departure time; friendly empty-state when none.
 - Auth UX: full-app sign-in gate with 6-digit code entry; top bar shows user email, Admin badge, Sign out. Admin-only "Users" tab; quick-switch bar (Manage races / Team List / Staff) under header for admins.
-- Admin panel is its own dedicated tab (not overriding others); races management table on top, "Category schedule" editor below.
+- Admin panel is its own dedicated tab; races management table on top, "Category schedule" editor below.
 - Race form fields: name, discipline, start/end date, status, location, description, total distance/elevation, course map link, Google Maps embed URL (interactive map on race page).
 - Delete actions use confirmations, especially for cascading deletes (races → schedule/flights/accommodation/documents; riders → licence files).
 - Team List: "Add rider" form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit with Save/Cancel. Staff tab similar (name, role, phone, email). Non-admins read-only, except self-service edits (below).
-- Riders see "Edit my details" and upload controls only on their own row (matched by sign-in email); admins retain Edit/Remove on all rows.
+- Riders see "Edit my details" on their own row (matched by sign-in email); admins retain Edit/Remove on all rows. Rider edit mode includes phone, email, and AC licence number (set or clear).
+- Admin PSL toggle: on/off switch in each rider's PSL column; riders cannot change PSL.
 - Category schedule editor: full-row edit (category dropdown, race date, start time, distance, time + laps, elevation); re-sorts on save; validation — date required, distance vs time+laps rules.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
@@ -28,8 +29,8 @@
 
 - Stack: Vite + React, Supabase backend (auth, DB, edge functions); existing `admin_users` table / `claim_admin` pattern retained.
 - Auth: sign-in required app-wide; RLS locks all reads. Passwordless email OTP (6-digit code). Admin account is OTP-only. Self-signup closed; accounts created by admins via Users tab; user create/delete via edge function.
-- Rider self-service (new): riders can update only their own phone and email via a secure server-side function (identity matched by current sign-in email); cannot touch name, age category, gender, licence number, or PSL status, or other riders' records.
-- Rider licence uploads (new): storage bucket previously public — fixed to signed-in read, uploads restricted to each rider's own folder, deletion admin-only. Upload button enabled on rider's own row.
+- Rider self-service: riders can update only their own phone, email, and AC licence number via a secure server-side function (identity matched by current sign-in email); cannot touch name, age category, gender, PSL status, or other riders' records.
+- Rider licence uploads: storage bucket fixed to signed-in read, uploads restricted to each rider's own folder, deletion admin-only. Upload button enabled on rider's own row.
 - Note to riders: changing own email means signing in with the new address afterwards.
 - Known email issue: Supabase default Magic Link template sends a link instead of the code; fix is dashboard-side (`{{ .Token }}`).
 - Built-in mailer limits (2 emails/hour, owner-only delivery until DB claimed); agreed path: claim DB → verify domain in Resend → API key → custom SMTP (smtp.resend.com, port 465).
