@@ -17,6 +17,7 @@ type Props = {
   members: TeamMember[];
   loading: boolean;
   isAdmin: boolean;
+  userEmail: string | null;
 };
 
 type MemberForm = {
@@ -39,7 +40,7 @@ const emptyForm: MemberForm = {
   gender: 'Male',
 };
 
-export default function TeamList({ members, loading, isAdmin }: Props) {
+export default function TeamList({ members, loading, isAdmin, userEmail }: Props) {
   const [query, setQuery] = useState('');
   const [ageCategory, setAgeCategory] = useState('all');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -48,6 +49,12 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ first_name: '', surname: '', contact_number: '', email: '', ac_licence_number: '' });
+  const [ownEditingId, setOwnEditingId] = useState<string | null>(null);
+  const [ownForm, setOwnForm] = useState({ contact_number: '', email: '' });
+
+  const normalizedUserEmail = userEmail?.trim().toLowerCase() ?? null;
+  const isOwnRecord = (member: TeamMember) =>
+    normalizedUserEmail !== null && member.email.trim().toLowerCase() === normalizedUserEmail;
 
   const ageCategories = useMemo(
     () => [...AGE_CATEGORIES],
@@ -170,6 +177,39 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
       refresh();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Could not remove the rider. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function startOwnEdit(member: TeamMember) {
+    setOwnEditingId(member.id);
+    setOwnForm({ contact_number: member.contact_number, email: member.email });
+    setActionError(null);
+  }
+
+  function cancelOwnEdit() {
+    setOwnEditingId(null);
+    setOwnForm({ contact_number: '', email: '' });
+  }
+
+  async function saveOwnDetails(member: TeamMember) {
+    if (!ownForm.contact_number.trim() || !ownForm.email.trim()) {
+      setActionError('Contact number and email are required.');
+      return;
+    }
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const { error } = await supabase.rpc('update_own_contact_details', {
+        p_contact_number: ownForm.contact_number.trim(),
+        p_email: ownForm.email.trim(),
+      });
+      if (error) throw error;
+      cancelOwnEdit();
+      refresh();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Could not save your details. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -501,7 +541,7 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Email</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">Attachments</th>
                       <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-slate-400">PSL</th>
-                      {isAdmin && (
+                      {(isAdmin || members.some(isOwnRecord)) && (
                         <th className="sticky right-0 bg-slate-50 px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-400 shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.15)]">Actions</th>
                       )}
                     </tr>
@@ -598,12 +638,12 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                             )}
                           </td>
                           <td className="px-5 py-4 text-sm text-slate-600">
-                            {isEditing ? (
+                            {isEditing || ownEditingId === member.id ? (
                               <input
                                 type="tel"
-                                value={editForm.contact_number}
+                                value={isEditing ? editForm.contact_number : ownForm.contact_number}
                                 disabled={submitting}
-                                onChange={(e) => setEditForm((f) => ({ ...f, contact_number: e.target.value }))}
+                                onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, contact_number: e.target.value })) : setOwnForm((f) => ({ ...f, contact_number: e.target.value })))}
                                 className={inputClass}
                                 aria-label={`Contact number for ${member.first_name} ${member.surname}`}
                               />
@@ -615,12 +655,12 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                             )}
                           </td>
                           <td className="px-5 py-4 text-sm text-slate-600">
-                            {isEditing ? (
+                            {isEditing || ownEditingId === member.id ? (
                               <input
                                 type="email"
-                                value={editForm.email}
+                                value={isEditing ? editForm.email : ownForm.email}
                                 disabled={submitting}
-                                onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                                onChange={(e) => (isEditing ? setEditForm((f) => ({ ...f, email: e.target.value })) : setOwnForm((f) => ({ ...f, email: e.target.value })))}
                                 className={inputClass}
                                 aria-label={`Email for ${member.first_name} ${member.surname}`}
                               />
@@ -660,7 +700,7 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                                   )}
                                 </div>
                               ))}
-                              {isAdmin && canAdd && (
+                              {(isAdmin || isOwnRecord(member)) && canAdd && (
                                 <label className={`inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                                   licences.length === 0
                                     ? 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100'
@@ -708,7 +748,7 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                               <span className={`inline-block h-2.5 w-2.5 rounded-full ${member.psl ? 'bg-primary-500' : 'bg-slate-300'}`} title={member.psl ? 'PSL' : 'No PSL'} />
                             )}
                           </td>
-                          {isAdmin && (
+                          {(isAdmin || isOwnRecord(member)) && (
                             <td className="sticky right-0 bg-white px-5 py-4 text-right text-sm whitespace-nowrap shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.15)]">
                               {isEditing ? (
                                 <span className="inline-flex justify-end gap-2">
@@ -727,24 +767,55 @@ export default function TeamList({ members, loading, isAdmin }: Props) {
                                     Cancel
                                   </button>
                                 </span>
-                              ) : (
+                              ) : ownEditingId === member.id ? (
                                 <span className="inline-flex justify-end gap-2">
                                   <button
-                                    onClick={() => startEdit(member)}
+                                    onClick={() => saveOwnDetails(member)}
                                     disabled={submitting}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                    className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50"
                                   >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    Edit
+                                    Save
                                   </button>
                                   <button
-                                    onClick={() => handleDeleteMember(member)}
+                                    onClick={cancelOwnEdit}
                                     disabled={submitting}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
                                   >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                    Remove
+                                    Cancel
                                   </button>
+                                </span>
+                              ) : (
+                                <span className="inline-flex justify-end gap-2">
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => startEdit(member)}
+                                      disabled={submitting}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                      Edit
+                                    </button>
+                                  )}
+                                  {!isAdmin && isOwnRecord(member) && (
+                                    <button
+                                      onClick={() => startOwnEdit(member)}
+                                      disabled={submitting}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                      Edit my details
+                                    </button>
+                                  )}
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => handleDeleteMember(member)}
+                                      disabled={submitting}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                      Remove
+                                    </button>
+                                  )}
                                 </span>
                               )}
                             </td>

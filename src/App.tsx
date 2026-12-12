@@ -256,7 +256,7 @@ export default function App() {
             }}
           />
         ) : activeTab === 'team' ? (
-          <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} />
+          <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} userEmail={session.email} />
         ) : activeTab === 'staff' ? (
           <StaffList members={staffMembers} loading={loading} isAdmin={isAdmin} />
         ) : (
