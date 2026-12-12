@@ -97,11 +97,16 @@ export default function App() {
       return;
     }
     let cancelled = false;
+
+    // Admin status is checked independently of data loading so a data error
+    // can never hide admin features.
+    supabase.rpc('claim_admin').then(({ data: ok }) => {
+      if (!cancelled) setIsAdmin(Boolean(ok));
+    });
+
     (async () => {
       try {
         await loadAll();
-        const { data: ok } = await supabase.rpc('claim_admin');
-        if (!cancelled && ok) setIsAdmin(true);
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : 'Could not load data.');
