@@ -65,6 +65,7 @@ export type RaceCategoryDetail = {
   elevation_m: number | null;
   time_minutes: number | null;
   laps: number | null;
+  stage_number: number | null;
   created_at: string;
 };
 

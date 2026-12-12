@@ -46,6 +46,7 @@ type Draft = {
   elevation_m: string;
   time_minutes: string;
   laps: string;
+  stage_number: string;
 };
 
 const emptyDraft: Draft = {
@@ -56,6 +57,7 @@ const emptyDraft: Draft = {
   elevation_m: '',
   time_minutes: '',
   laps: '',
+  stage_number: '1',
 };
 
 type FlightDraft = {
@@ -90,6 +92,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     elevation_m: '',
     time_minutes: '',
     laps: '',
+    stage_number: '1',
   });
   const [flightDraft, setFlightDraft] = useState<FlightDraft>(emptyFlightDraft);
   const [editingFlightId, setEditingFlightId] = useState<string | null>(null);
@@ -100,14 +103,22 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
     [races, selectedRaceId]
   );
 
+  const isCriterium = selectedRace?.discipline === 'Criterium';
+  const isStageRace = selectedRace?.discipline === 'Stage Race';
+
   const details = useMemo(() => {
     if (!selectedRace) return [];
     return [...selectedRace.race_details].sort((a, b) => {
+      if (isStageRace) {
+        const stageA = a.stage_number ?? 1;
+        const stageB = b.stage_number ?? 1;
+        if (stageA !== stageB) return stageA - stageB;
+      }
       const cat = CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category);
       if (cat !== 0) return cat;
       return a.race_date.localeCompare(b.race_date);
     });
-  }, [selectedRace]);
+  }, [selectedRace, isStageRace]);
 
   const flights = useMemo(() => {
     if (!selectedRace) return [];
@@ -119,7 +130,13 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
 
   const availableCategories = CATEGORY_ORDER;
 
-  const isCriterium = selectedRace?.discipline === 'Criterium';
+  const stageNumbers = useMemo(() => {
+    if (!selectedRace) return [];
+    return [...new Set(selectedRace.race_details.map((d) => d.stage_number ?? 1))].sort((a, b) => a - b);
+  }, [selectedRace]);
+  const maxStage = stageNumbers.length > 0 ? stageNumbers[stageNumbers.length - 1] : 0;
+  // Add-form offers existing stages plus one new stage; edit moves rows between existing stages.
+  const addStageOptions = Array.from({ length: Math.max(maxStage + 1, 1) }, (_, i) => i + 1);
 
   const validateValues = (
     distance: string,
@@ -167,6 +184,10 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       setError('Pick a race date.');
       return;
     }
+    if (isStageRace && (!draft.stage_number || Number(draft.stage_number) < 1)) {
+      setError('Pick a stage for this row.');
+      return;
+    }
     const validationError = validateValues(distance, elevation, timeMinutes, laps);
     if (validationError) {
       setError(validationError);
@@ -183,6 +204,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       elevation_m: elevation ? Number(elevation) : null,
       time_minutes: timeMinutes ? Number(timeMinutes) : null,
       laps: laps ? Number(laps) : null,
+      stage_number: isStageRace ? Number(draft.stage_number) : null,
     });
     setBusy(false);
     if (insertError) {
@@ -206,6 +228,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       elevation_m: detail.elevation_m != null ? String(detail.elevation_m) : '',
       time_minutes: detail.time_minutes != null ? String(detail.time_minutes) : '',
       laps: detail.laps != null ? String(detail.laps) : '',
+      stage_number: String(detail.stage_number ?? 1),
     });
     setError(null);
   };
@@ -236,6 +259,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
         elevation_m: elevation ? Number(elevation) : null,
         time_minutes: timeMinutes ? Number(timeMinutes) : null,
         laps: laps ? Number(laps) : null,
+        stage_number: isStageRace ? Number(editDraft.stage_number) : null,
       })
       .eq('id', detail.id);
     setBusy(false);
@@ -425,6 +449,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
           <table className="w-full min-w-[640px] text-left">
             <thead className="bg-slate-50">
               <tr className="border-b border-slate-200">
+                {isStageRace && (
+                  <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Stage</th>
+                )}
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Category</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Race date</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Start</th>
@@ -444,6 +471,25 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
               ) : (
                 details.map((detail) => (
                   <tr key={detail.id} className="transition-colors hover:bg-primary-50/40">
+                    {isStageRace && (
+                      <td className="px-4 py-3 text-sm font-semibold text-primary-700">
+                        {editingId === detail.id ? (
+                          <select
+                            value={editDraft.stage_number}
+                            disabled={busy}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, stage_number: e.target.value }))}
+                            className="rounded-lg border border-primary-300 px-2 py-1 text-sm font-semibold text-slate-800 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Stage"
+                          >
+                            {addStageOptions.map((n) => (
+                              <option key={n} value={String(n)}>Stage {n}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          `Stage ${detail.stage_number ?? 1}`
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-sm font-semibold text-slate-800">
                       {editingId === detail.id ? (
                         <select
@@ -598,9 +644,29 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
         <form onSubmit={addDetail} className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
             <Plus className="h-4 w-4 text-primary-600" />
-            Add a category to this race
+            {isStageRace ? 'Add a stage row to this race' : 'Add a category to this race'}
           </h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {isStageRace && (
+              <div>
+                <label htmlFor="add-stage" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Stage
+                </label>
+                <select
+                  id="add-stage"
+                  value={draft.stage_number}
+                  onChange={(e) => setDraft((d) => ({ ...d, stage_number: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                >
+                  {addStageOptions.map((n) => (
+                    <option key={n} value={String(n)}>Stage {n}</option>
+                  ))}
+                </select>
+                {Number(draft.stage_number) === maxStage + 1 && maxStage > 0 && (
+                  <p className="mt-1 text-[11px] font-medium text-primary-600">Adds a new stage ({maxStage + 1}) to this race.</p>
+                )}
+              </div>
+            )}
             <div>
               <label htmlFor="add-category" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Category
@@ -710,7 +776,7 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
             className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 disabled:opacity-50"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Add category
+            {isStageRace ? 'Add stage row' : 'Add category'}
           </button>
         </form>
       )}

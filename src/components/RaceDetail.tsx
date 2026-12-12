@@ -19,7 +19,7 @@ import {
   Plane,
   UsersRound,
 } from 'lucide-react';
-import type { RaceCategory, RaceFlight, RaceWithDetails, TeamMember } from '@/lib/supabase';
+import type { RaceCategory, RaceCategoryDetail, RaceFlight, RaceWithDetails, TeamMember } from '@/lib/supabase';
 import RaceTeams from '@/components/RaceTeams';
 import { getDisciplineIcon, getDisciplineColor } from '@/lib/discipline';
 import { documentCategoryMeta } from '@/lib/documents';
@@ -241,12 +241,32 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
     );
   }
 
-  const details = [...race.race_details].sort((a, b) => {
+  const byOrder = (a: RaceCategoryDetail, b: RaceCategoryDetail) => {
     const order: RaceCategory[] = ['men_elite', 'women_elite', 'men_u23', 'women_u23', 'women_elite_u23', 'men_u19', 'women_u19'];
     const cat = order.indexOf(a.category) - order.indexOf(b.category);
     if (cat !== 0) return cat;
     return a.race_date.localeCompare(b.race_date);
-  });
+  };
+
+  const isStageRace = race.discipline === 'Stage Race';
+
+  if (isStageRace) {
+    const stageNumbers = [...new Set(race.race_details.map((d) => d.stage_number ?? 1))].sort((a, b) => a - b);
+    return (
+      <div className="animate-fade-in space-y-6">
+        {stageNumbers.map((stage) => {
+          const stageRows = race.race_details.filter((d) => (d.stage_number ?? 1) === stage).sort(byOrder);
+          return (
+            <div key={stage} className="animate-fade-in">
+              <h4 className="font-display text-lg font-bold text-slate-900">Stage {stage}</h4>
+              <p className="mt-1 text-sm text-slate-500">Categories racing on {stageRows[0] ? formatDate(stageRows[0].race_date) : 'this stage'}.</p>
+              <div className="mt-3"><ScheduleTable details={stageRows} /></div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade-in">
@@ -256,7 +276,13 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
           Start times and distances for every CDF race category.
         </p>
       </div>
+      <ScheduleTable details={[...race.race_details].sort(byOrder)} />
+    </div>
+  );
+}
 
+function ScheduleTable({ details }: { details: RaceCategoryDetail[] }) {
+  return (
       <div className="overflow-hidden rounded-2xl border border-slate-200">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-left">
@@ -296,7 +322,6 @@ function RaceDetailsTab({ race }: { race: RaceWithDetails }) {
           </table>
         </div>
       </div>
-    </div>
   );
 }
 
