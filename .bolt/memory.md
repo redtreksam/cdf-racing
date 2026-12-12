@@ -19,7 +19,8 @@
 - Auth UX: full-app sign-in gate; top bar shows user email, Admin badge when applicable, Sign out button. Admin-only "Users" tab in top menu.
 - Admin panel layout: Races management table at the top, category schedule editor below under a "Category schedule" heading.
 - Race form fields: name, discipline, start/end date (end optional), status, location, description, total distance, total elevation, course map link, and map embed URL (Google Maps "Embed a map" share link → interactive map on race page).
-- Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents).
+- Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents) and riders (licence files cleaned from storage).
+- Team List admin UX: "Add rider" button opens a form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit button turns name, licence number, phone, email into editable fields with Save/Cancel; age category/gender/PSL dropdowns keep working as before. Non-admins see the same read-only list.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
@@ -30,16 +31,14 @@
 - Supabase built-in mailer: 2 emails/hour; custom SMTP (e.g. Resend) raises it. Bolt-managed DB restriction: mailer only delivers to addresses on the owner's own Supabase/Bolt team account; SMTP settings require claiming the DB into the user's own Supabase account.
 - Agreed SMTP migration path: claim DB → verify domain `cyclingdevelopment.org.au` in Resend → dedicated API key → custom SMTP in Supabase (smtp.resend.com, port 465) → test.
 - Diagnostic heuristic: if admin's own address gets codes but others don't, it's the delivery restriction, not a bug.
-- Old standalone AdminLogin component removed; single sign-in flow gates the app.
-- Elevation column in schedule (metres, optional per category); start time optional per category.
 - Database-first workflow: schema changes applied before UI work; confirmed against live database.
 - Criterium categories: distance OR (time + laps), never both; time+laps fields only for criterium discipline in admin editor.
 - Multiple rows per category per race allowed; duplicate-category rows ordered by race date in admin and public tables.
 - Race flights feature (complete): `race_flights` table linked per race; admin CRUD with required-field validation; public tab on race detail.
 - Race deletion cascades to child rows (schedule, flights, accommodation, documents) — verified safe.
 - Known disciplines in DB: Road Race, Stage Race, Criterium, Time Trial (one blank). Admin race form offers these plus Gravel and Cyclocross.
-- Admin UI coverage: races management ✓ (create/edit/delete incl. course map link + embed URL), category schedule CRUD ✓, staff flights CRUD ✓, staff add/remove ✓ (no detail editing), team member inline edit of age category/gender/PSL/licence files ✓ (no add/remove, no contact editing).
-- Requested admin expansion (in progress): add/remove riders + contact editing in TeamList, edit staff details in StaffList. Planned order: races (done) → team members → staff editing. All writes flow through existing admin-only DB rules; no schema changes needed.
+- Admin UI coverage: races management ✓, category schedule CRUD ✓, staff flights CRUD ✓, staff add/remove ✓ (no detail editing), team members full management ✓ (add/remove riders, inline edit of contact details, age category, gender, PSL, licence files).
+- Admin expansion: races (done) → team members (done) → staff detail editing (remaining piece; Staff tab currently only add/remove). All writes flow through existing admin-only DB rules; no schema changes needed.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
@@ -49,6 +48,5 @@
 - Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
 - Whether the either/or distance vs time+laps rule should be validated in the admin editor.
 - Duplicate-category rows distinguishable only by race date — offered to add a label field (e.g. "Day 2"), pending user decision.
-- Offered to seed sample flight data for an upcoming race — pending user decision.
 - Whether elevation should be shown at race-level summary (it is now editable via the race form).
 - Account recovery relies on admin-managed access if a user loses their mailbox.
