@@ -17,36 +17,36 @@
 - Distance formatting: at most one decimal place via shared helper. Duration + laps: e.g. "60 min + 1 lap".
 - Flights list sorted by date then departure time; friendly empty-state message when no flights exist.
 - Auth UX: full-app sign-in gate with 6-digit code entry; top bar shows user email, Admin badge when applicable, Sign out button. Admin-only "Users" tab in top menu.
+- Tab structure (fixed after routing bug): admin panel now lives on its own dedicated "Admin" tab in the top menu rather than taking over all tabs for admins. Team List and Staff tabs render their normal roster tables for admins with full CRUD controls.
 - Admin panel layout: Races management table at the top, category schedule editor below under a "Category schedule" heading.
+- Admins get a quick-switch bar under the header (Manage races / Team List / Staff) for convenience.
 - Race form fields: name, discipline, start/end date (end optional), status, location, description, total distance, total elevation, course map link, and map embed URL (Google Maps "Embed a map" share link → interactive map on race page).
 - Delete actions use confirmation warnings, especially for races (cascades to schedule, flights, accommodation, documents) and riders (licence files cleaned from storage).
 - Team List admin UX: "Add rider" form (first name, surname, age category, gender, contact number, email, optional AC licence number); per-row Edit turns contact fields editable with Save/Cancel. Non-admins see read-only lists.
-- Staff tab admin UX (complete): "Add staff" form (name, role, phone, email); per-row Edit with Save/Cancel; delete requires confirmation. Non-admins read-only.
-- Category schedule editor (complete): full-row edit — category (dropdown), race date (picker), start time (picker), distance, time + laps, elevation. List re-sorts on save. Same validation as add (date required; distance vs time+laps rules).
+- Staff tab admin UX: "Add staff" form (name, role, phone, email); per-row Edit with Save/Cancel; delete requires confirmation. Non-admins read-only.
+- Category schedule editor: full-row edit — category (dropdown), race date, start time, distance, time + laps, elevation. List re-sorts on save; validation: date required; distance vs time+laps rules.
 - Tailwind CSS + Lucide React icons; `@/` path alias imports (per `.bolt/prompt`).
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React, Supabase backend (auth, DB, edge functions); existing `admin_users` table / `claim_admin` pattern retained.
-- Auth: sign-in required app-wide; RLS locks all reads. Passwordless email OTP (6-digit code, fresh per sign-in); app UI is already code-first. Admin account is OTP-only.
-- Self-signup closed; accounts created only by admins via Users tab (email only, no starting password). User creation/deletion via server-side edge function. OTP codes only sent to admin-registered addresses.
-- Known email issue (user-reported): Supabase's default "Magic Link" email template sends a clickable link instead of the 6-digit code the UI expects. Fix is a dashboard-side template change (use `{{ .Token }}` in the Magic Link template), not an app change.
-- Supabase built-in mailer: 2 emails/hour; custom SMTP (e.g. Resend) raises it. Bolt-managed DB restriction: mailer only delivers to addresses on the owner's own Supabase/Bolt team account; email settings hidden until DB is claimed. SMTP settings require claiming the DB into the user's own Supabase account.
-- Agreed migration path: claim DB → verify domain `cyclingdevelopment.org.au` in Resend → dedicated API key → custom SMTP in Supabase (smtp.resend.com, port 465) → test. Magic Link → code template change should be done in the same dashboard visit.
+- Auth: sign-in required app-wide; RLS locks all reads. Passwordless email OTP (6-digit code, fresh per sign-in). Admin account is OTP-only.
+- Self-signup closed; accounts created only by admins via Users tab (email only, no starting password). User creation/deletion via server-side edge function.
+- Known email issue (user-reported): Supabase default "Magic Link" template sends a link instead of the 6-digit code. Fix is dashboard-side (`{{ .Token }}` in template), not an app change.
+- Supabase built-in mailer: 2 emails/hour; only delivers to owner-account addresses until DB is claimed. Agreed path: claim DB → verify domain in Resend → API key → custom SMTP (smtp.resend.com, port 465) → test.
 - Diagnostic heuristic: if admin's own address gets emails but others don't, it's the delivery restriction, not a bug.
-- Database-first workflow: schema changes applied before UI work; confirmed against live database.
+- Database-first workflow: schema changes applied before UI work.
 - Criterium categories: distance OR (time + laps), never both; time+laps fields only for criterium discipline in admin editor.
-- Multiple rows per category per race allowed; duplicate-category rows ordered by race date in admin and public tables.
-- Race flights feature (complete): `race_flights` table linked per race; admin CRUD with required-field validation; public tab on race detail.
-- Race deletion cascades to child rows (schedule, flights, accommodation, documents) — verified safe.
+- Multiple rows per category per race allowed; duplicate-category rows ordered by race date.
+- Race flights feature (complete): `race_flights` table linked per race; admin CRUD; public tab on race detail. Race deletion cascades to child rows (schedule, flights, accommodation, documents).
 - Known disciplines in DB: Road Race, Stage Race, Criterium, Time Trial (one blank). Admin race form offers these plus Gravel and Cyclocross.
-- Admin UI coverage complete: races management, category schedule CRUD, staff flights CRUD, team members and staff full management. All writes flow through existing admin-only DB rules; no schema changes needed.
+- Fixed routing bug: admin panel previously rendered in place of every tab for admins, leaving Team List and Staff tabs blank. Admin panel now scoped to its own tab.
+- Admin UI coverage complete: races management, category schedule CRUD, staff flights CRUD, team members and staff full management. No schema changes needed.
 - No extra UI/icon/theme packages beyond template defaults unless explicitly requested.
 
 ## Open questions & assumptions
 
-- Email delivery blocked until user completes SMTP migration (claim DB, verify domain in Resend, configure custom SMTP) — then confirm sign-in code emails arrive for all users.
-- After the Magic Link → code template change, verify sign-in emails now show the 6-digit code (not a link) and the app's code entry flow works end-to-end.
+- Email delivery blocked until user completes SMTP migration; then confirm sign-in code emails arrive for all users and show the 6-digit code (not a link).
 - Whether to add an automatic invite email when an admin adds a user — pending user decision.
 - Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
 - Duplicate-category rows distinguishable only by race date — offered to add a label field (e.g. "Day 2"), pending user decision.
