@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Loader2, Search, AlertTriangle, Bike } from 'lucide-react';
 import { supabase, type RaceWithDetails, type StaffMember, type TeamMember } from '@/lib/supabase';
 import { formatDateRange, daysUntil, isPast } from '@/lib/date';
-import Header from '@/components/Header';
+import Header, { type ActiveTab } from '@/components/Header';
 import Hero from '@/components/Hero';
 import RaceCard from '@/components/RaceCard';
 import RaceDetail from '@/components/RaceDetail';
 import StaffList from '@/components/StaffList';
 import TeamList from '@/components/TeamList';
-import AdminLogin from '@/components/AdminLogin';
+import SignInScreen from '@/components/SignInScreen';
+import UserManager from '@/components/UserManager';
 import RaceDetailsAdmin from '@/components/RaceDetailsAdmin';
-import type { ActiveTab } from '@/components/Header';
 
 const HERO_IMAGE = '/CDF_Racing_Team_2026.png';
 
@@ -18,6 +18,8 @@ type Filter = 'all' | 'upcoming' | 'past';
 type Sort = 'date-asc' | 'date-desc';
 
 export default function App() {
+  const [session, setSession] = useState<{ userId: string; email: string | null } | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [races, setRaces] = useState<RaceWithDetails[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
@@ -28,7 +30,6 @@ export default function App() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('date-asc');
   const [query, setQuery] = useState('');
-  const [showLogin, setShowLogin] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   const refreshTeamMembers = useCallback(async () => {
@@ -58,19 +59,49 @@ export default function App() {
     setRaces((data ?? []) as unknown as RaceWithDetails[]);
   }, []);
 
+  const loadAll = useCallback(async () => {
+    const [, teamData, staffData] = await Promise.all([
+      refreshRaces(),
+      refreshTeamMembers(),
+      refreshStaffMembers(),
+    ]);
+    setTeamMembers(teamData);
+    setStaffMembers(staffData);
+  }, [refreshRaces, refreshTeamMembers, refreshStaffMembers]);
+
   useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user) {
+        setSession({ userId: user.id, email: user.email ?? null });
+      }
+      setSessionReady(true);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, authSession) => {
+      const user = authSession?.user;
+      setSession(user ? { userId: user.id, email: user.email ?? null } : null);
+      setSessionReady(true);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      setRaces([]);
+      setTeamMembers([]);
+      setStaffMembers([]);
+      setIsAdmin(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
-        const [, teamData, staffData] = await Promise.all([
-          refreshRaces(),
-          refreshTeamMembers(),
-          refreshStaffMembers(),
-        ]);
-        if (!cancelled) {
-          setTeamMembers(teamData);
-          setStaffMembers(staffData);
-        }
+        await loadAll();
+        const { data: ok } = await supabase.rpc('claim_admin');
+        if (!cancelled && ok) setIsAdmin(true);
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : 'Could not load data.');
@@ -82,34 +113,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [refreshRaces, refreshTeamMembers, refreshStaffMembers]);
-
-  useEffect(() => {
-    const handler = () => {
-      refreshTeamMembers().then(setTeamMembers).catch(() => undefined);
-    };
-    window.addEventListener('team-members-changed', handler);
-    return () => window.removeEventListener('team-members-changed', handler);
-  }, [refreshTeamMembers]);
-
-  useEffect(() => {
-    const handler = () => {
-      refreshStaffMembers().then(setStaffMembers).catch(() => undefined);
-    };
-    window.addEventListener('staff-members-changed', handler);
-    return () => window.removeEventListener('staff-members-changed', handler);
-  }, [refreshStaffMembers]);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        supabase.rpc('claim_admin').then(({ data: ok }) => {
-          if (ok) setIsAdmin(true);
-          else supabase.auth.signOut();
-        });
-      }
-    });
-  }, []);
+  }, [session, loadAll]);
 
   const visibleRaces = useMemo(() => {
     let list = races;
@@ -145,6 +149,32 @@ export default function App() {
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
   }, [races]);
 
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setSession(null);
+    setActiveTab('races');
+    setLoading(true);
+  };
+
+  if (!sessionReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-400">
+        <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <SignInScreen
+        onSuccess={() => {
+          setLoading(true);
+          setError(null);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Header
@@ -157,6 +187,9 @@ export default function App() {
           setActiveTab('races');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
+        isAdmin={isAdmin}
+        userEmail={session.email}
+        onSignOut={signOut}
       />
 
       {activeTab === 'races' && (
@@ -170,11 +203,15 @@ export default function App() {
       )}
 
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-        {isAdmin ? (
+        {isAdmin && activeTab === 'users' ? (
+          <UserManager currentUserId={session.userId} />
+        ) : isAdmin ? (
           <RaceDetailsAdmin
             races={races}
-            onSignOut={() => setIsAdmin(false)}
-            onChanged={refreshRaces}
+            onSignOut={signOut}
+            onChanged={async () => {
+              await loadAll();
+            }}
           />
         ) : activeTab === 'team' ? (
           <TeamList members={teamMembers} loading={loading} isAdmin={isAdmin} />
@@ -277,27 +314,18 @@ export default function App() {
             <span className="font-semibold text-slate-500">CDF Race Hub</span>
           </div>
           <p>Cycling Development Foundation — Opportunity Participation Equity.</p>
-          <button
-            onClick={() => setShowLogin(true)}
-            className="text-xs text-slate-300 transition-colors hover:text-slate-500"
-          >
-            Admin
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab('users')}
+              className="text-xs text-slate-300 transition-colors hover:text-slate-500"
+            >
+              Manage users
+            </button>
+          )}
         </div>
       </footer>
 
       {selected && <RaceDetail race={selected} onClose={() => setSelected(null)} />}
-
-      {showLogin && !isAdmin && (
-        <AdminLogin
-          onClose={() => setShowLogin(false)}
-          onSuccess={() => {
-            setShowLogin(false);
-            setIsAdmin(true);
-            refreshRaces().catch(() => undefined);
-          }}
-        />
-      )}
     </div>
   );
 }

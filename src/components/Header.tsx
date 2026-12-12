@@ -1,6 +1,6 @@
-import { CalendarDays, UserCog, UsersRound } from 'lucide-react';
+import { CalendarDays, LogOut, ShieldCheck, UserCog, UsersRound, Users } from 'lucide-react';
 
-export type ActiveTab = 'races' | 'team' | 'staff';
+export type ActiveTab = 'races' | 'team' | 'staff' | 'users';
 
 type Props = {
   totalRaces: number;
@@ -9,6 +9,9 @@ type Props = {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
   onLogoClick: () => void;
+  isAdmin: boolean;
+  userEmail: string | null;
+  onSignOut: () => void;
 };
 
 export default function Header({
@@ -18,6 +21,9 @@ export default function Header({
   activeTab,
   onTabChange,
   onLogoClick,
+  isAdmin,
+  userEmail,
+  onSignOut,
 }: Props) {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-md">
@@ -70,11 +76,41 @@ export default function Header({
             Staff
             <span className="text-xs text-slate-400">{totalStaff}</span>
           </button>
+          {isAdmin && (
+            <button
+              onClick={() => onTabChange('users')}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors sm:flex-none ${
+                activeTab === 'users' ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <Users className="h-4 w-4" />
+              Users
+            </button>
+          )}
         </nav>
 
-        <div className="order-2 hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600 sm:order-3 sm:flex">
-          <CalendarDays className="h-4 w-4 text-primary-600" />
-          <span>{totalRaces} races this season</span>
+        <div className="order-2 flex items-center gap-2 sm:order-3">
+          <div className="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600 lg:flex">
+            <CalendarDays className="h-4 w-4 text-primary-600" />
+            <span>{totalRaces} races this season</span>
+          </div>
+          {isAdmin && (
+            <span className="hidden items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 ring-1 ring-inset ring-primary-200 md:flex">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Admin
+            </span>
+          )}
+          <span className="hidden max-w-[180px] truncate text-sm font-medium text-slate-600 sm:block">
+            {userEmail}
+          </span>
+          <button
+            onClick={onSignOut}
+            title="Sign out"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="hidden sm:inline">Sign out</span>
+          </button>
         </div>
       </div>
     </header>
