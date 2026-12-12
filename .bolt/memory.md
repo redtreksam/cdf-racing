@@ -28,7 +28,9 @@
 - Self-signup closed. Accounts created only by admins via Users tab — email only, no starting password.
 - User creation/deletion handled by a server-side edge function (registered in config) so account management is safe from the client.
 - OTP codes only sent to email addresses an admin has registered — unlisted addresses can't get in.
-- Supabase built-in mailer rate limit confirmed: 2 emails/hour project-wide; a custom SMTP/provider (Resend, SendGrid, AWS SES) raises it to 30/hour+ and is configured in the Supabase dashboard, not app code. Recommended if high-volume sign-ins occur (e.g. race day).
+- Supabase built-in mailer rate limit confirmed: 2 emails/hour project-wide; custom SMTP (e.g. Resend) raises it to 30/hour+ and is configured in the Supabase dashboard, not app code.
+- DB is Bolt-managed (shared infrastructure): Supabase dashboard SMTP settings unavailable until the database is "claimed" into the user's own Supabase account (Bolt → database icon → Advanced → Claim). Claiming transfers data/users; app keeps working.
+- Agreed SMTP migration path: claim DB → verify domain `cyclingdevelopment.org.au` in Resend (DNS records) → create dedicated Resend API key → configure custom SMTP in Supabase (smtp.resend.com, port 465, sender at verified domain) → test sign-in code email.
 - Old standalone AdminLogin component removed; single sign-in flow gates the app.
 - Elevation column in schedule; units metres, optional per category. Start time optional per category (nullable column, relaxed admin validation, dash when absent).
 - Database-first workflow: schema changes applied before UI work; local DB changes confirmed against live database.
@@ -39,7 +41,7 @@
 
 ## Open questions & assumptions
 
-- Whether the default Supabase mailer (2 emails/hour) suffices, or a custom email sender should be configured for high-volume sign-ins.
+- SMTP setup pending user action: claim database, verify domain in Resend, configure custom SMTP — then confirm sign-in emails arrive from the team domain.
 - Whether elevation should be editable via UI form or only at DB layer; whether it's needed at race-level summary too.
 - Australian Criterium Championships still has time+laps NULL — awaiting user-provided minutes/laps per category.
 - Whether the either/or distance vs time+laps rule should be validated in the admin editor.
