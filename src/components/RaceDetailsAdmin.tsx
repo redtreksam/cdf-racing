@@ -179,7 +179,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       setError(insertError.message);
       return;
     }
-    setDraft(emptyDraft);
+    // Keep category and date so consecutive rows for the same race (often the
+    // same day) can be added without re-picking them each time.
+    setDraft((d) => ({ ...d, start_time: '', distance_km: '', elevation_m: '', time_minutes: '', laps: '' }));
     onChanged();
   };
 
