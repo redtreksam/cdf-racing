@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Loader2, LogOut, Plus, Trash2 } from 'lucide-react';
 import {
   supabase,
+  type Accommodation,
   type RaceCategory,
   type RaceCategoryDetail,
   type RaceFlight,
@@ -78,6 +79,26 @@ const emptyFlightDraft: FlightDraft = {
   arrival_airport: '',
 };
 
+type AccommodationDraft = {
+  name: string;
+  address: string;
+  check_in: string;
+  check_out: string;
+  phone: string;
+  booking_ref: string;
+  notes: string;
+};
+
+const emptyAccommodationDraft: AccommodationDraft = {
+  name: '',
+  address: '',
+  check_in: '',
+  check_out: '',
+  phone: '',
+  booking_ref: '',
+  notes: '',
+};
+
 export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props) {
   const [selectedRaceId, setSelectedRaceId] = useState<string>(races[0]?.id ?? '');
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -97,6 +118,9 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const [flightDraft, setFlightDraft] = useState<FlightDraft>(emptyFlightDraft);
   const [editingFlightId, setEditingFlightId] = useState<string | null>(null);
   const [flightEditDraft, setFlightEditDraft] = useState<FlightDraft>(emptyFlightDraft);
+  const [accDraft, setAccDraft] = useState<AccommodationDraft>(emptyAccommodationDraft);
+  const [editingAccId, setEditingAccId] = useState<string | null>(null);
+  const [accEditDraft, setAccEditDraft] = useState<AccommodationDraft>(emptyAccommodationDraft);
 
   const selectedRace = useMemo(
     () => races.find((r) => r.id === selectedRaceId) ?? races[0] ?? null,
@@ -126,6 +150,11 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
       (a, b) =>
         `${a.flight_date}T${a.departure_time}`.localeCompare(`${b.flight_date}T${b.departure_time}`)
     );
+  }, [selectedRace]);
+
+  const accommodations = useMemo(() => {
+    if (!selectedRace) return [];
+    return [...selectedRace.accommodations].sort((a, b) => a.name.localeCompare(b.name));
   }, [selectedRace]);
 
   const availableCategories = CATEGORY_ORDER;
@@ -388,6 +417,101 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
   const signOut = async () => {
     await supabase.auth.signOut();
     onSignOut();
+  };
+
+  const validateAccommodation = (a: AccommodationDraft): string | null => {
+    if (!a.name.trim()) return 'Enter a name for the accommodation.';
+    if (a.check_in && a.check_out && a.check_out < a.check_in) {
+      return 'Check-out cannot be before check-in.';
+    }
+    return null;
+  };
+
+  const toAccommodationPayload = (a: AccommodationDraft, raceId: string) => ({
+    race_id: raceId,
+    name: a.name.trim(),
+    address: a.address.trim() || null,
+    check_in: a.check_in || null,
+    check_out: a.check_out || null,
+    phone: a.phone.trim() || null,
+    booking_ref: a.booking_ref.trim() || null,
+    notes: a.notes.trim() || null,
+  });
+
+  const addAccommodation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRace) return;
+    const validationError = validateAccommodation(accDraft);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: insertError } = await supabase
+      .from('accommodations')
+      .insert(toAccommodationPayload(accDraft, selectedRace.id));
+    setBusy(false);
+    if (insertError) {
+      console.error('accommodations insert failed', insertError);
+      setError('Could not add that accommodation. Please check the values and try again.');
+      return;
+    }
+    setAccDraft(emptyAccommodationDraft);
+    onChanged();
+  };
+
+  const startAccommodationEdit = (acc: Accommodation) => {
+    setEditingAccId(acc.id);
+    setAccEditDraft({
+      name: acc.name,
+      address: acc.address ?? '',
+      check_in: acc.check_in ?? '',
+      check_out: acc.check_out ?? '',
+      phone: acc.phone ?? '',
+      booking_ref: acc.booking_ref ?? '',
+      notes: acc.notes ?? '',
+    });
+    setError(null);
+  };
+
+  const saveAccommodationEdit = async (acc: Accommodation) => {
+    const validationError = validateAccommodation(accEditDraft);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: updateError } = await supabase
+      .from('accommodations')
+      .update(toAccommodationPayload(accEditDraft, acc.race_id))
+      .eq('id', acc.id);
+    setBusy(false);
+    if (updateError) {
+      console.error('accommodations update failed', updateError);
+      setError('Could not save that accommodation. Please check the values and try again.');
+      return;
+    }
+    setEditingAccId(null);
+    onChanged();
+  };
+
+  const deleteAccommodation = async (acc: Accommodation) => {
+    if (!window.confirm(`Remove "${acc.name}" from this race?`)) return;
+    setBusy(true);
+    setError(null);
+    const { error: deleteError } = await supabase
+      .from('accommodations')
+      .delete()
+      .eq('id', acc.id);
+    setBusy(false);
+    if (deleteError) {
+      console.error('accommodations delete failed', deleteError);
+      setError('Could not remove that accommodation. Please try again.');
+      return;
+    }
+    onChanged();
   };
 
   return (
@@ -954,6 +1078,182 @@ export default function RaceDetailsAdmin({ races, onSignOut, onChanged }: Props)
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               Add flight
+            </button>
+          </form>
+        </section>
+      )}
+
+      {selectedRace && (
+        <section className="mt-10">
+          <h3 className="font-display text-lg font-bold text-slate-900">Accommodation</h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Add one or more places the team stays for this race. Only the name is required.
+          </p>
+
+          <div className="mt-4 space-y-3">
+            {accommodations.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-400">
+                No accommodation added for this race yet.
+              </p>
+            ) : (
+              accommodations.map((acc) => {
+                const editing = editingAccId === acc.id;
+                const a = accEditDraft;
+                return (
+                  <div key={acc.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    {editing ? (
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Name</label>
+                          <input type="text" required disabled={busy} value={a.name} placeholder="e.g. Riverside Motel"
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, name: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation name" />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Address</label>
+                          <input type="text" disabled={busy} value={a.address} placeholder="optional"
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, address: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation address" />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Phone</label>
+                          <input type="tel" disabled={busy} value={a.phone} placeholder="optional"
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, phone: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation phone" />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Check-in</label>
+                          <input type="date" disabled={busy} value={a.check_in}
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, check_in: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation check-in" />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Check-out</label>
+                          <input type="date" disabled={busy} value={a.check_out}
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, check_out: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation check-out" />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Booking ref</label>
+                          <input type="text" disabled={busy} value={a.booking_ref} placeholder="optional"
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, booking_ref: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation booking reference" />
+                        </div>
+                        <div className="sm:col-span-2 lg:col-span-3">
+                          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">Notes</label>
+                          <textarea rows={2} disabled={busy} value={a.notes} placeholder="optional"
+                            onChange={(e) => setAccEditDraft((f) => ({ ...f, notes: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                            aria-label="Accommodation notes" />
+                        </div>
+                        <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+                          <button onClick={() => saveAccommodationEdit(acc)} disabled={busy}
+                            className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-50">
+                            Save
+                          </button>
+                          <button onClick={() => setEditingAccId(null)} disabled={busy}
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50">
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold text-slate-900">{acc.name}</p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {[
+                              acc.address,
+                              acc.check_in ? `In ${formatDate(acc.check_in)}` : null,
+                              acc.check_out ? `Out ${formatDate(acc.check_out)}` : null,
+                              acc.phone,
+                              acc.booking_ref ? `Ref ${acc.booking_ref}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || 'No details added.'}
+                          </p>
+                        </div>
+                        <span className="inline-flex gap-2">
+                          <button onClick={() => startAccommodationEdit(acc)} disabled={busy}
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 disabled:opacity-50">
+                            Edit
+                          </button>
+                          <button onClick={() => deleteAccommodation(acc)} disabled={busy}
+                            className="flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50">
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <form onSubmit={addAccommodation} className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h4 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
+              <Plus className="h-4 w-4 text-primary-600" />
+              Add accommodation
+            </h4>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <label htmlFor="acc-name" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Name</label>
+                <input id="acc-name" type="text" required placeholder="e.g. Riverside Motel" value={accDraft.name}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, name: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div>
+                <label htmlFor="acc-address" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Address</label>
+                <input id="acc-address" type="text" placeholder="optional" value={accDraft.address}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, address: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div>
+                <label htmlFor="acc-phone" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Phone</label>
+                <input id="acc-phone" type="tel" placeholder="optional" value={accDraft.phone}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, phone: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div>
+                <label htmlFor="acc-checkin" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Check-in</label>
+                <input id="acc-checkin" type="date" value={accDraft.check_in}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, check_in: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div>
+                <label htmlFor="acc-checkout" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Check-out</label>
+                <input id="acc-checkout" type="date" value={accDraft.check_out}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, check_out: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div>
+                <label htmlFor="acc-ref" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Booking ref</label>
+                <input id="acc-ref" type="text" placeholder="optional" value={accDraft.booking_ref}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, booking_ref: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label htmlFor="acc-notes" className="text-xs font-semibold uppercase tracking-wider text-slate-400">Notes</label>
+                <textarea id="acc-notes" rows={2} placeholder="optional" value={accDraft.notes}
+                  onChange={(e) => setAccDraft((f) => ({ ...f, notes: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 disabled:opacity-50"
+            >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              Add accommodation
             </button>
           </form>
         </section>
