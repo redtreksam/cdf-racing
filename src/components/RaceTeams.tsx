@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Loader2, UsersRound } from 'lucide-react';
-import { supabase, type RaceTeamSelection, type RaceTeamSide, type TeamMember } from '@/lib/supabase';
+import { AlertCircle, CheckCircle2, HelpCircle, Loader2, UsersRound, XCircle } from 'lucide-react';
+import {
+  supabase,
+  type RaceAvailability,
+  type RaceAvailabilityStatus,
+  type RaceTeamSelection,
+  type RaceTeamSide,
+  type TeamMember,
+} from '@/lib/supabase';
 
 const RIDER_SLOTS = 8;
 const RESERVE_SLOTS = 2;
@@ -15,13 +22,23 @@ type Props = {
   raceId: string;
   members: TeamMember[];
   isAdmin: boolean;
+  userEmail: string | null;
+  availability: RaceAvailability[];
 };
 
-export default function RaceTeams({ raceId, members, isAdmin }: Props) {
+export default function RaceTeams({ raceId, members, isAdmin, userEmail, availability }: Props) {
   const [selections, setSelections] = useState<RaceTeamSelection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingSlot, setSavingSlot] = useState<string | null>(null);
+  // Availability lives in the parent's race object; local overrides keep the
+  // UI instant after a save and are folded in by effectiveAvailability().
+  const [availabilityOverrides, setAvailabilityOverrides] = useState<Record<string, RaceAvailability>>({});
+
+  const normalizedUserEmail = userEmail?.trim().toLowerCase() ?? null;
+  const ownMember = normalizedUserEmail
+    ? members.find((m) => m.email.trim().toLowerCase() === normalizedUserEmail) ?? null
+    : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +146,35 @@ export default function RaceTeams({ raceId, members, isAdmin }: Props) {
     setSavingSlot(null);
   };
 
+  const setAvailability = async (memberId: string, status: RaceAvailabilityStatus) => {
+    setError(null);
+    const existing = availability.find((a) => a.team_member_id === memberId);
+    const optimistic: RaceAvailability = {
+      id: existing?.id ?? `optimistic-${memberId}`,
+      race_id: raceId,
+      team_member_id: memberId,
+      status,
+      updated_at: new Date().toISOString(),
+    };
+    setAvailabilityOverrides((prev) => ({ ...prev, [memberId]: optimistic }));
+
+    const { error: upsertError } = await supabase
+      .from('race_availability')
+      .upsert(
+        { race_id: raceId, team_member_id: memberId, status, updated_at: new Date().toISOString() },
+        { onConflict: 'race_id,team_member_id' }
+      );
+    if (upsertError) {
+      console.error('race_availability upsert failed', upsertError);
+      setAvailabilityOverrides((prev) => {
+        const next = { ...prev };
+        delete next[memberId];
+        return next;
+      });
+      setError('Could not save your availability. Please try again.');
+    }
+  };
+
   return (
     <div className="animate-fade-in space-y-6">
       {error && (
@@ -136,6 +182,20 @@ export default function RaceTeams({ raceId, members, isAdmin }: Props) {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
+      )}
+      {ownMember && (
+        <OwnAvailabilityControl
+          member={ownMember}
+          status={
+            availabilityOverrides[ownMember.id]?.status ??
+            availability.find((a) => a.team_member_id === ownMember.id)?.status ??
+            null
+          }
+          onSet={(status) => setAvailability(ownMember.id, status)}
+        />
+      )}
+      {isAdmin && (
+        <AvailabilitySummary members={members} availability={availability} />
       )}
       {loading ? (
         <div className="flex items-center justify-center py-16 text-slate-400">
@@ -303,6 +363,148 @@ function SlotRow({
         </button>
       )}
       {busy && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary-500" />}
+    </div>
+  );
+}
+
+function statusMeta(status: RaceAvailabilityStatus | null) {
+  if (status === 'available') {
+    return {
+      label: 'Available',
+      icon: <CheckCircle2 className="h-4 w-4" />,
+      dot: 'bg-success-500',
+      text: 'text-success-700',
+      chip: 'bg-success-50 text-success-700 ring-success-200',
+    };
+  }
+  if (status === 'unavailable') {
+    return {
+      label: 'Unavailable',
+      icon: <XCircle className="h-4 w-4" />,
+      dot: 'bg-error-500',
+      text: 'text-error-700',
+      chip: 'bg-error-50 text-error-700 ring-error-200',
+    };
+  }
+  return {
+    label: 'Not responded',
+    icon: <HelpCircle className="h-4 w-4" />,
+    dot: 'bg-slate-300',
+    text: 'text-slate-500',
+    chip: 'bg-slate-50 text-slate-500 ring-slate-200',
+  };
+}
+
+function OwnAvailabilityControl({
+  member,
+  status,
+  onSet,
+}: {
+  member: TeamMember;
+  status: RaceAvailabilityStatus | null;
+  onSet: (status: RaceAvailabilityStatus) => void;
+}) {
+  const meta = statusMeta(status);
+  return (
+    <div className="rounded-2xl border border-primary-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h4 className="font-display text-base font-bold text-slate-900">Your availability</h4>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Let the selectors know if you can race.
+            {status && (
+              <span className={`ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${meta.chip}`}>
+                {meta.icon}
+                {meta.label}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => onSet('available')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              status === 'available'
+                ? 'bg-success-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-success-300 hover:text-success-700'
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            Available
+          </button>
+          <button
+            onClick={() => onSet('unavailable')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              status === 'unavailable'
+                ? 'bg-error-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-error-300 hover:text-error-700'
+            }`}
+          >
+            <XCircle className="h-4 w-4" />
+            Unavailable
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AvailabilitySummary({
+  members,
+  availability,
+}: {
+  members: TeamMember[];
+  availability: RaceAvailability[];
+}) {
+  const rows = useMemo(
+    () =>
+      [...members]
+        .sort((a, b) => `${a.surname} ${a.first_name}`.localeCompare(`${b.surname} ${b.first_name}`))
+        .map((m) => ({
+          member: m,
+          status: (availability.find((a) => a.team_member_id === m.id)?.status ?? null) as RaceAvailabilityStatus | null,
+        })),
+    [members, availability]
+  );
+  const availableCount = rows.filter((r) => r.status === 'available').length;
+  const unavailableCount = rows.filter((r) => r.status === 'unavailable').length;
+  const pendingCount = rows.length - availableCount - unavailableCount;
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="font-display text-base font-bold text-slate-900">Availability</h4>
+        <span className="ml-auto flex flex-wrap gap-2 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-success-700 ring-1 ring-inset ring-success-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-success-500" />
+            {availableCount} available
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-error-50 px-2.5 py-1 text-error-700 ring-1 ring-inset ring-error-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-error-500" />
+            {unavailableCount} unavailable
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1 text-slate-500 ring-1 ring-inset ring-slate-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+            {pendingCount} not responded
+          </span>
+        </span>
+      </div>
+      <div className="mt-3 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(({ member, status }) => {
+          const meta = statusMeta(status);
+          return (
+            <div key={member.id} className="flex items-center gap-2 rounded-lg bg-slate-50/70 px-2.5 py-1.5">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`} title={meta.label} />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">
+                {member.first_name} {member.surname}
+              </span>
+              <span className={`shrink-0 text-[11px] font-semibold uppercase tracking-wider ${meta.text}`}>
+                {meta.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

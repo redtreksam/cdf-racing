@@ -54,7 +54,7 @@ export default function App() {
   const refreshRaces = useCallback(async () => {
     const { data, error } = await supabase
       .from('races')
-      .select('*, accommodations(*), documents(*), race_details(*), race_flights(*)')
+      .select('*, accommodations(*), documents(*), race_details(*), race_flights(*), race_availability(*)')
       .order('date', { ascending: true });
     if (error) throw error;
     setRaces((data ?? []) as unknown as RaceWithDetails[]);
@@ -397,6 +397,7 @@ export default function App() {
           race={selected}
           members={teamMembers}
           isAdmin={isAdmin}
+          userEmail={session.email}
           onClose={() => setSelected(null)}
         />
       )}

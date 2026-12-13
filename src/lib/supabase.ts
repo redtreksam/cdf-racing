@@ -175,9 +175,20 @@ export const TEAM_DOCUMENT_CATEGORY_META: Record<
   guide: { label: 'Guide', icon: BookOpen, color: 'text-accent-600 bg-accent-50' },
 };
 
+export type RaceAvailabilityStatus = 'available' | 'unavailable';
+
+export type RaceAvailability = {
+  id: string;
+  race_id: string;
+  team_member_id: string;
+  status: RaceAvailabilityStatus;
+  updated_at: string;
+};
+
 export type RaceWithDetails = Race & {
   accommodations: Accommodation[];
   documents: RaceDocument[];
   race_details: RaceCategoryDetail[];
   race_flights: RaceFlight[];
+  race_availability: RaceAvailability[];
 };

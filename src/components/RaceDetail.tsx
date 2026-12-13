@@ -31,6 +31,7 @@ type Props = {
   onClose: () => void;
   members: TeamMember[];
   isAdmin: boolean;
+  userEmail: string | null;
 };
 
 type Tab = 'overview' | 'race-details' | 'teams' | 'flights' | 'course' | 'accommodation' | 'documents';
@@ -45,7 +46,7 @@ const categoryLabels: Record<RaceCategory, string> = {
   women_elite_u23: "Women's Elite & U23"
 };
 
-export default function RaceDetail({ race, onClose, members, isAdmin }: Props) {
+export default function RaceDetail({ race, onClose, members, isAdmin, userEmail }: Props) {
   const [tab, setTab] = useState<Tab>('overview');
   const Icon = getDisciplineIcon(race.discipline);
   const disciplineColor = getDisciplineColor(race.discipline);
@@ -178,7 +179,7 @@ export default function RaceDetail({ race, onClose, members, isAdmin }: Props) {
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 scrollbar-thin">
           {tab === 'overview' && <OverviewTab race={race} />}
           {tab === 'race-details' && <RaceDetailsTab race={race} />}
-          {tab === 'teams' && <RaceTeams raceId={race.id} members={members} isAdmin={isAdmin} />}
+          {tab === 'teams' && <RaceTeams raceId={race.id} members={members} isAdmin={isAdmin} userEmail={userEmail} availability={race.race_availability} />}
           {tab === 'flights' && <FlightsTab race={race} />}
           {tab === 'course' && <CourseTab race={race} />}
           {tab === 'accommodation' && <AccommodationTab race={race} />}
