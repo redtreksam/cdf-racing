@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { ShieldCheck, Loader2, Plus, Trash2, UserRound, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 export const MANAGE_USERS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-users`;
@@ -30,6 +30,7 @@ type ManagedUser = {
   email: string;
   created_at: string;
   last_sign_in_at: string | null;
+  isAdmin?: boolean;
 };
 
 type Props = {
@@ -114,6 +115,36 @@ export default function UserManager({ currentUserId }: Props) {
     }
   };
 
+  const setAdmin = async (user: ManagedUser, makeAdmin: boolean) => {
+    if (
+      !makeAdmin &&
+      !window.confirm(
+        `Remove administrator access from ${user.email}? They will keep their sign-in access but lose admin features.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const token = await getAccessToken();
+    if (!token) {
+      setError('Your session expired. Sign in again.');
+      setBusy(false);
+      return;
+    }
+    try {
+      await callManageUsers(token, {
+        action: makeAdmin ? 'grant-admin' : 'revoke-admin',
+        userId: user.id,
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update administrator access.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -122,7 +153,7 @@ export default function UserManager({ currentUserId }: Props) {
             Users
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            People with access to the app. New users need an email and a starting password.
+            People with access to the app. Administrators can manage races, teams and other users.
           </p>
         </div>
         <button
@@ -185,6 +216,7 @@ export default function UserManager({ currentUserId }: Props) {
             <thead className="bg-slate-50">
               <tr className="border-b border-slate-200">
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">User</th>
+                <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Role</th>
                 <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Last signed in</th>
                 <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Actions</th>
               </tr>
@@ -192,13 +224,13 @@ export default function UserManager({ currentUserId }: Props) {
             <tbody className="divide-y divide-slate-100 bg-white">
               {loading ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-10 text-center">
+                  <td colSpan={4} className="px-4 py-10 text-center">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary-500" />
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-sm text-slate-400">
+                  <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-400">
                     No users found.
                   </td>
                 </tr>
@@ -218,6 +250,16 @@ export default function UserManager({ currentUserId }: Props) {
                         </div>
                       </div>
                     </td>
+                    <td className="px-4 py-3">
+                      {user.isAdmin ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-bold text-primary-700 ring-1 ring-inset ring-primary-200">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Admin
+                        </span>
+                      ) : (
+                        <span className="text-sm text-slate-400">Member</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-sm text-slate-600">
                       {user.last_sign_in_at
                         ? new Date(user.last_sign_in_at).toLocaleDateString(undefined, {
@@ -231,14 +273,28 @@ export default function UserManager({ currentUserId }: Props) {
                       {user.id === currentUserId ? (
                         <span className="text-xs text-slate-400">—</span>
                       ) : (
-                        <button
-                          onClick={() => removeUser(user)}
-                          disabled={busy}
-                          className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Remove
-                        </button>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => setAdmin(user, !user.isAdmin)}
+                            disabled={busy}
+                            className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                              user.isAdmin
+                                ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                : 'border-primary-200 text-primary-700 hover:bg-primary-50'
+                            }`}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            {user.isAdmin ? 'Remove admin' : 'Make admin'}
+                          </button>
+                          <button
+                            onClick={() => removeUser(user)}
+                            disabled={busy}
+                            className="inline-flex items-center gap-1 rounded-lg border border-error-200 px-3 py-1.5 text-xs font-semibold text-error-600 transition-colors hover:bg-error-50 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>
