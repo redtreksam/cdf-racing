@@ -4,8 +4,10 @@ import { supabase, type RaceTeamSelection, type RaceTeamSide, type TeamMember } 
 
 const RIDER_SLOTS = 8;
 const RESERVE_SLOTS = 2;
+const INDIVIDUAL_SLOTS = 2;
 const SIDES: { side: RaceTeamSide; label: string }[] = [
   { side: 'men', label: "Men's Team" },
+  { side: 'individuals', label: 'Individuals' },
   { side: 'women', label: "Women's Team" },
 ];
 
@@ -182,8 +184,10 @@ function TeamSide({
     [members]
   );
 
+  const isIndividuals = side === 'individuals';
   const memberById = (id: string) => riders.find((m) => m.id === id) ?? null;
   const riderCount = selections.filter((s) => !s.is_reserve).length;
+  const riderSlotCount = isIndividuals ? INDIVIDUAL_SLOTS : RIDER_SLOTS;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -193,18 +197,20 @@ function TeamSide({
         </span>
         <h4 className="font-display text-lg font-bold text-slate-900">{label}</h4>
         <span className="ml-auto text-xs font-semibold text-slate-400">
-          {riderCount}/{RIDER_SLOTS} riders · {selections.filter((s) => s.is_reserve).length}/{RESERVE_SLOTS} reserves
+          {isIndividuals
+            ? `${riderCount}/${INDIVIDUAL_SLOTS} individuals`
+            : `${riderCount}/${RIDER_SLOTS} riders · ${selections.filter((s) => s.is_reserve).length}/${RESERVE_SLOTS} reserves`}
         </span>
       </div>
 
       {/* Column order: slots 1-4 down the first column, 5-8 down the second. */}
-      <div className="mt-4 grid gap-2 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
-        {Array.from({ length: RIDER_SLOTS }, (_, i) => i + 1).map((slotNumber) => {
+      <div className={`mt-4 grid gap-2 ${isIndividuals ? '' : 'sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4'}`}>
+        {Array.from({ length: riderSlotCount }, (_, i) => i + 1).map((slotNumber) => {
           const sel = selections.find((s) => !s.is_reserve && s.slot_number === slotNumber) ?? null;
           return (
             <SlotRow
               key={`${side}-rider-${slotNumber}`}
-              slotLabel={`Rider ${slotNumber}`}
+              slotLabel={isIndividuals ? `Individual ${slotNumber}` : `Rider ${slotNumber}`}
               slotKey={`${side}-false-${slotNumber}`}
               busy={savingSlot === `${side}-false-${slotNumber}`}
               options={riders}
@@ -216,24 +222,28 @@ function TeamSide({
         })}
       </div>
 
-      <p className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Reserves</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        {Array.from({ length: RESERVE_SLOTS }, (_, i) => i + 1).map((slotNumber) => {
-          const sel = selections.find((s) => s.is_reserve && s.slot_number === slotNumber) ?? null;
-          return (
-            <SlotRow
-              key={`${side}-reserve-${slotNumber}`}
-              slotLabel={`Reserve ${slotNumber}`}
-              slotKey={`${side}-true-${slotNumber}`}
-              busy={savingSlot === `${side}-true-${slotNumber}`}
-              options={riders}
-              isAdmin={isAdmin}
-              member={sel ? memberById(sel.team_member_id) : null}
-              onPick={(memberId) => onSetSlot(true, slotNumber, memberId)}
-            />
-          );
-        })}
-      </div>
+      {!isIndividuals && (
+        <>
+          <p className="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Reserves</p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {Array.from({ length: RESERVE_SLOTS }, (_, i) => i + 1).map((slotNumber) => {
+              const sel = selections.find((s) => s.is_reserve && s.slot_number === slotNumber) ?? null;
+              return (
+                <SlotRow
+                  key={`${side}-reserve-${slotNumber}`}
+                  slotLabel={`Reserve ${slotNumber}`}
+                  slotKey={`${side}-true-${slotNumber}`}
+                  busy={savingSlot === `${side}-true-${slotNumber}`}
+                  options={riders}
+                  isAdmin={isAdmin}
+                  member={sel ? memberById(sel.team_member_id) : null}
+                  onPick={(memberId) => onSetSlot(true, slotNumber, memberId)}
+                />
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }
