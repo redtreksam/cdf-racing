@@ -197,7 +197,8 @@ function TeamSide({
         </span>
       </div>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+      {/* Column order: slots 1-4 down the first column, 5-8 down the second. */}
+      <div className="mt-4 grid gap-2 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
         {Array.from({ length: RIDER_SLOTS }, (_, i) => i + 1).map((slotNumber) => {
           const sel = selections.find((s) => !s.is_reserve && s.slot_number === slotNumber) ?? null;
           return (
